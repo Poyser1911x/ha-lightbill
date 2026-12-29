@@ -1,14 +1,14 @@
 /**
- * Built-in MyJPS Sidebar Panel for Home Assistant (v2.8.2)
+ * Built-in MyJPS Sidebar Panel for Home Assistant (v2.8.3)
  *
  * Automatically discovers every MyJPS account from `hass.states` and renders
  * a responsive dashboard grid of <myjps-card> components with the official
  * JPS default theme plus curated color schemes in a hover-friendly `>` menu.
  */
 
-import "./myjps-card.js?v=2.8.2";
-import "./myjps-combined-card.js?v=2.8.2";
-import "./myjps-outage-map.js?v=2.8.2";
+import "./myjps-card.js?v=2.8.3";
+import "./myjps-combined-card.js?v=2.8.3";
+import "./myjps-outage-map.js?v=2.8.3";
 
 const THEME_GROUPS = [
   {
@@ -614,7 +614,8 @@ class MyJPSPanel extends HTMLElement {
         .set-title { margin: 0; font-size: 0.87rem; font-weight: 700; color: var(--primary-text-color); }
         .set-desc { margin: 2px 0 0; font-size: 0.76rem; color: var(--secondary-text-color); line-height: 1.42; }
         .seg-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: rgba(148,163,184,0.1); padding: 4px; border-radius: 11px; border: 1px solid var(--divider-color, rgba(148,163,184,0.18)); }
-        .seg-btn { border: none; border-radius: 8px; padding: 8px 10px; background: transparent; color: var(--secondary-text-color); font-family: inherit; font-size: 0.77rem; font-weight: 600; cursor: pointer; text-align: center; transition: all 0.15s ease; }
+        .seg-btn { border: none; border-radius: 8px; padding: 9px 10px; background: transparent; color: var(--secondary-text-color); font-family: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; text-align: center; transition: all 0.15s ease; display: flex; flex-direction: column; gap: 2px; align-items: center; }
+        .seg-btn .seg-sub { font-size: 0.67rem; font-weight: 500; opacity: 0.78; }
         .seg-btn.active { background: var(--card-background-color, #1e293b); color: var(--primary-text-color); box-shadow: 0 2px 6px rgba(0,0,0,0.16); }
         .seg-btn:disabled { opacity: 0.55; cursor: wait; }
         .set-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -655,7 +656,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" src="/myjps_static/icon.png?v=2.8.2" alt="MyJPS" />
+          <img class="brand-logo" src="/myjps_static/icon.png?v=2.8.3" alt="MyJPS" />
           <div>
             <h1>MyJPS Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
@@ -663,8 +664,8 @@ class MyJPSPanel extends HTMLElement {
         </div>
         <div class="right-bar">
           <div class="chips" id="chips"></div>
-          <button class="chip" id="btnInfo" title="How calculations, modes &amp; bill parsing work">${this._icon("info", 14)}<span>Data &amp; Accuracy</span></button>
-          <button class="chip" id="btnSettings" title="Manage MyJPS calculation modes, bill re-parsing &amp; caches">${this._icon("settings", 14)}<span>Settings</span></button>
+          <button class="chip" id="btnInfo" title="Plain-English guide to how numbers, bills &amp; savings work">${this._icon("info", 14)}<span>Help</span></button>
+          <button class="chip" id="btnSettings" title="Customize how charts, bills &amp; updates work">${this._icon("settings", 14)}<span>Settings</span></button>
           <button class="chip" id="btnRefresh" title="Refresh all MyJPS sensors now">${this._icon("refresh", 14)}<span>Refresh</span></button>
           <div class="theme-wrap">
             <button class="chip" id="btnTheme" title="Switch theme">${this._icon("palette", 14)}<span id="activeThemeLabel">Theme</span></button>
@@ -693,9 +694,9 @@ class MyJPSPanel extends HTMLElement {
         </div>
       </div>
       <div class="alerts-backdrop" id="infoBackdrop" hidden>
-        <div class="alerts-modal" role="dialog" aria-label="Data and Accuracy">
+        <div class="alerts-modal" role="dialog" aria-label="Help & How It Works">
           <div class="alerts-head">
-            <h2>${this._icon("info", 16)}Data &amp; Accuracy</h2>
+            <h2>${this._icon("info", 16)}Help &amp; How It Works</h2>
             <button class="alerts-close" id="infoClose">${this._icon("x", 13)}Close</button>
           </div>
           <div class="alerts-list" id="infoBody"></div>
@@ -704,7 +705,7 @@ class MyJPSPanel extends HTMLElement {
       <div class="alerts-backdrop" id="settingsBackdrop" hidden>
         <div class="alerts-modal settings-modal" role="dialog" aria-label="MyJPS Settings">
           <div class="alerts-head">
-            <h2>${this._icon("settings", 16)}Settings &amp; Maintenance</h2>
+            <h2>${this._icon("settings", 16)}Settings</h2>
             <button class="alerts-close" id="settingsClose">${this._icon("x", 13)}Close</button>
           </div>
           <div class="alerts-list" id="settingsBody"></div>
@@ -912,70 +913,80 @@ class MyJPSPanel extends HTMLElement {
     const outagesOn = sc.enable_outages !== false;
     const solarEnt = sc.solar_energy_entity || "";
 
+    const solarFriendly = solarEnt
+      ? this._hass?.states?.[solarEnt]?.attributes?.friendly_name || solarEnt
+      : "Not connected";
+
     body.innerHTML = `
       <div class="set-card">
         <div class="set-head">
           <div>
-            <h3 class="set-title">Monthly Chart Calculation Mode</h3>
-            <p class="set-desc">Applies instantly to all account cards and the Combined Solar chart, and saves to Home Assistant.</p>
+            <h3 class="set-title">Monthly Chart Style</h3>
+            <p class="set-desc">Pick how monthly bars are grouped. Changes update your charts right away and save automatically.</p>
           </div>
         </div>
         <div class="seg-toggle">
-          <button type="button" class="seg-btn ${mode === "calendar_match" ? "active" : ""}" data-set-mode="calendar_match">Calendar Match</button>
-          <button type="button" class="seg-btn ${mode === "billed_months" ? "active" : ""}" data-set-mode="billed_months">Billed Months</button>
+          <button type="button" class="seg-btn ${mode === "calendar_match" ? "active" : ""}" data-set-mode="calendar_match">
+            <span>Calendar Match</span>
+            <span class="seg-sub">Matches solar dates (1st–31st)</span>
+          </button>
+          <button type="button" class="seg-btn ${mode === "billed_months" ? "active" : ""}" data-set-mode="billed_months">
+            <span>Billed Months</span>
+            <span class="seg-sub">Matches your JPS bills</span>
+          </button>
         </div>
       </div>
 
       <div class="set-card">
         <div class="set-head">
           <div>
-            <h3 class="set-title">Bill PDF Parser &amp; Estimates</h3>
-            <p class="set-desc">Clears cached invoice metadata so MyJPS re-downloads and re-parses Actual vs. Estimated status and billing dates.</p>
+            <h3 class="set-title">Bill History &amp; Estimates</h3>
+            <p class="set-desc">We automatically read your JPS bill PDFs once to label which bills were real readings vs. estimates.</p>
           </div>
         </div>
         <div class="set-stats">
-          <div class="set-stat"><div class="num">${bs.total}</div><div class="lbl">Cached</div></div>
+          <div class="set-stat"><div class="num">${bs.total}</div><div class="lbl">Read</div></div>
           <div class="set-stat ok"><div class="num">${bs.actual}</div><div class="lbl">Actual</div></div>
           <div class="set-stat warn"><div class="num">${bs.estimated}</div><div class="lbl">Estimated</div></div>
-          <div class="set-stat"><div class="num">${bs.failed}</div><div class="lbl">Failed</div></div>
+          <div class="set-stat"><div class="num">${bs.failed}</div><div class="lbl">Skipped</div></div>
         </div>
         <div class="set-actions">
-          <button type="button" class="set-btn primary" id="btnReparseBills">${this._icon("refresh", 13)}Re-parse All Bills</button>
+          <button type="button" class="set-btn primary" id="btnReparseBills">${this._icon("refresh", 13)}Re-check All Bills</button>
         </div>
       </div>
 
       <div class="set-card">
         <div class="set-head">
           <div>
-            <h3 class="set-title">Solar Integration &amp; Backfill</h3>
-            <p class="set-desc">Manage the combined solar load sensor and one-time historical Deye Cloud backfill cache.</p>
+            <h3 class="set-title">Solar Data &amp; Past History</h3>
+            <p class="set-desc">Combined solar tracking pulls from your Home Assistant energy sensor plus any past history you imported.</p>
           </div>
         </div>
         <div class="set-kv">
-          <span>Sensor: <strong>${solarEnt ? this._esc(solarEnt) : "Not configured"}</strong></span>
-          <span>Backfill: <strong>${bf.daily} daily · ${bf.monthly} monthly</strong></span>
+          <span>Solar sensor: <strong>${this._esc(solarFriendly)}</strong></span>
+          <span>Saved history: <strong>${bf.daily} days · ${bf.monthly} months</strong></span>
         </div>
         <div class="set-actions">
-          <button type="button" class="set-btn" id="btnReloadSolar">${this._icon("refresh", 13)}Reload Solar Cache</button>
-          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Run Backfill / Configure →</a>
+          <button type="button" class="set-btn" id="btnReloadSolar">${this._icon("refresh", 13)}Reload Solar Data</button>
+          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Import Past Solar Data →</a>
         </div>
       </div>
 
       <div class="set-card">
         <div class="set-head">
           <div>
-            <h3 class="set-title">Sync &amp; Diagnostics</h3>
-            <p class="set-desc">Trigger a full backend sensor poll or clear in-browser chart caches without affecting stored history.</p>
+            <h3 class="set-title">Updates &amp; Troubleshooting</h3>
+            <p class="set-desc">Get the latest JPS readings right away, or reload charts if something looks out of date.</p>
           </div>
         </div>
         <div class="set-kv">
-          <span>Poll interval: <strong>${scanMin} min</strong></span>
-          <span>Outage feed: <strong>${outagesOn ? "Enabled" : "Disabled"}</strong></span>
+          <span>Auto-checks every: <strong>${scanMin} min</strong></span>
+          <span>Outage map: <strong>${outagesOn ? "On" : "Off"}</strong></span>
         </div>
         <div class="set-actions">
-          <button type="button" class="set-btn" id="btnSetRefresh">${this._icon("refresh", 13)}Refresh All Sensors</button>
-          <button type="button" class="set-btn" id="btnClearChartCache">Clear Chart Cache</button>
-          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Open HA Integration →</a>
+          <button type="button" class="set-btn" id="btnSetRefresh">${this._icon("refresh", 13)}Update Now</button>
+          <button type="button" class="set-btn" id="btnClearChartCache">Reload Charts</button>
+          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">More Settings in HA →</a>
         </div>
       </div>
 
@@ -1104,36 +1115,38 @@ class MyJPSPanel extends HTMLElement {
     const isCalendar = mode !== "billed_months";
     body.innerHTML = `
       <div class="info-section">
-        <h3>Active Monthly Mode <span class="info-mode-pill">${isCalendar ? "Calendar Match" : "Billed Months"}</span></h3>
-        <p>Change this anytime under <strong>Settings → Devices &amp; Services → MyJPS → Configure → General &amp; Solar Settings</strong>.</p>
+        <h3>How Your Monthly Chart Works <span class="info-mode-pill">${isCalendar ? "Calendar Match" : "Billed Months"}</span></h3>
+        <p>You can switch modes anytime in <strong>Settings</strong> — whichever fits you best:</p>
         <ul>
-          <li><strong>Calendar Match (Default):</strong> Sums actual JPS Daily meter reads for each calendar month (<code>Dec 1–31</code> JPS vs <code>Dec 1–31</code> Solar). Auto-falls back to the aligned PDF bill when a month has &lt; 80% daily coverage (non-AMI or meter gap).</li>
-          <li><strong>Billed Months:</strong> Displays official JPS Monthly bills placed in the month containing the majority of the bill's exact PDF period dates (e.g., <code>Nov 3 – Dec 4</code> → <strong>Nov</strong>).</li>
+          <li><strong>Calendar Match (Recommended for Solar):</strong> Counts real daily JPS meter readings from the <strong>1st to the end of each month</strong>, so JPS lines up with your Solar dates. If a month is missing daily readings, it automatically uses that month's JPS bill instead.</li>
+          <li><strong>Billed Months:</strong> Shows the exact total printed on each JPS bill, placed in the month where most of those days actually happened (for example, a bill covering <em>Nov 3 – Dec 4</em> appears under <strong>Nov</strong>).</li>
         </ul>
       </div>
       <div class="info-section">
-        <h3>Badge &amp; Tooltip Legend</h3>
-        <p>Every new bill PDF is parsed <strong>once</strong> and cached locally in Home Assistant so you can see exactly where each number came from (no personal info is stored).</p>
+        <h3>What the Labels Mean</h3>
+        <p>We automatically check your JPS bill PDFs once so you always know if a number is real or estimated:</p>
         <div class="info-legend">
           <span class="info-tag ok">Actual</span>
           <span class="info-tag warn">Estimated</span>
-          <span class="info-tag">Daily 31/31d</span>
+          <span class="info-tag">Daily</span>
           <span class="info-tag">Live cycle</span>
-          <span class="info-tag warn">⚠ Bill vs. Meter</span>
+          <span class="info-tag warn">⚠ Differs from meter</span>
         </div>
         <ul style="margin-top:6px;">
-          <li><strong>Actual / Estimated:</strong> Pulled directly from the JPS invoice PDF <code>READING TYPE</code> line.</li>
-          <li><strong>Bill vs. Meter warning:</strong> Flags when a bill differs by &gt; 15% from actual daily meter reads in the same month.</li>
-          <li><strong>Live cycle:</strong> Current unbilled month shown using <code>current_period_usage</code> until JPS issues the next invoice.</li>
+          <li><strong>Actual:</strong> Real meter reading taken by JPS.</li>
+          <li><strong>Estimated:</strong> JPS couldn't read the meter on time and guessed your usage for that bill.</li>
+          <li><strong>Daily (e.g. 31/31d):</strong> Sum of daily smart-meter readings for that calendar month.</li>
+          <li><strong>Live cycle:</strong> What you've used so far this month before your next JPS bill arrives.</li>
+          <li><strong>Power OK vs. Unreachable:</strong> <em>Power OK</em> means no outage. <em>Unreachable</em> just means the last remote check timed out — your power is still on and your meter keeps measuring.</li>
         </ul>
       </div>
       <div class="info-section">
-        <h3>JMD Cost &amp; Solar Savings</h3>
-        <p>Estimated cost uses a kWh-weighted blended rate from each account's latest bill. On RT10 accounts, early-cycle charges (&lt; 100 kWh) can differ slightly from the flat estimate because of Tier 1 base pricing and the fixed Customer Charge. Above 100 kWh, Fuel, IPP, FX, and GCT make the marginal kWh rate closely match the blended estimate.</p>
+        <h3>Cost &amp; Solar Savings</h3>
+        <p>Dollar amounts are estimated using your latest bill's average cost per kWh. Because JPS charges a lower rate for the first 100 kWh (plus a fixed Customer Charge and monthly Fuel/IPP fees), your early-month total may look slightly different from the flat estimate until you pass 100 kWh.</p>
       </div>
       <div class="info-section">
-        <h3>Solar Backfill &amp; Live Tracking</h3>
-        <p>Combined Solar uses Home Assistant's local Long-Term Statistics (zero ongoing solar cloud API calls). Optional one-time Deye Cloud backfill imports past daily/monthly records into HA storage and discards your credentials immediately.</p>
+        <h3>Your Privacy &amp; Solar History</h3>
+        <p>Only non-personal bill details (Actual/Estimated status, billing dates, and kWh rates) are saved locally in Home Assistant — never your name, address, or invoice number. If you use solar, past Deye Cloud history is imported once and your login details are discarded immediately.</p>
       </div>
     `;
     backdrop.hidden = false;
