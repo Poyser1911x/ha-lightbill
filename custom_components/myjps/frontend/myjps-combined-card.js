@@ -590,6 +590,7 @@ class MyJPSCombinedCard extends HTMLElement {
 
     const buckets = this._buildBuckets();
     const acctPromises = this._accounts.map(async (acct) => {
+      let items = [];
       try {
         const resp = await this._hass.callWS({
           type: "call_service",
@@ -603,97 +604,98 @@ class MyJPSCombinedCard extends HTMLElement {
           },
           return_response: true,
         });
-        const items = resp?.response?.usage || [];
-        const billMap = {};
-        const billMeta = isMonthly ? this._billMetaByMonthForAccount(acct) : {};
-        const seenBillYm = new Set();
+        items = resp?.response?.usage || [];
+      } catch (_err) {
+        items = [];
+      }
 
-        for (const it of items) {
-          const rd = String(it.readDate || it.intervalStartTime || "");
-          if (!rd) continue;
-          const val = Number(it.usageValue ?? it.usage ?? 0);
-          if (!isMonthly) {
-            let key;
-            if (this._interval === "Hourly") key = rd.slice(0, 13);
-            else if (this._interval === "Daily") key = rd.slice(0, 10);
-            else key = this._mondayIso(rd.slice(0, 10));
+      const billMap = {};
+      const billMeta = isMonthly ? this._billMetaByMonthForAccount(acct) : {};
+      const seenBillYm = new Set();
+
+      for (const it of items) {
+        const rd = String(it.readDate || it.intervalStartTime || "");
+        if (!rd) continue;
+        const val = Number(it.usageValue ?? it.usage ?? 0);
+        if (!isMonthly) {
+          let key;
+          if (this._interval === "Hourly") key = rd.slice(0, 13);
+          else if (this._interval === "Daily") key = rd.slice(0, 10);
+          else key = this._mondayIso(rd.slice(0, 10));
+          billMap[key] = (billMap[key] || 0) + val;
+        } else {
+          // Prefer exact PDF billing period month if parsed; otherwise fall back to _billMonthKey.
+          const bDate = rd.slice(0, 10);
+          const matchedMeta = Object.values(billMeta).find(
+            (m) => (m.date_read || String(m.billDate || "").slice(0, 10)) === bDate
+          );
+          const key = matchedMeta?.usage_month || this._billMonthKey(rd);
+          if (seenBillYm.has(key)) {
             billMap[key] = (billMap[key] || 0) + val;
           } else {
-            // Prefer exact PDF billing period month if parsed; otherwise fall back to _billMonthKey.
-            const bDate = rd.slice(0, 10);
-            const matchedMeta = Object.values(billMeta).find(
-              (m) => (m.date_read || String(m.billDate || "").slice(0, 10)) === bDate
-            );
-            const key = matchedMeta?.usage_month || this._billMonthKey(rd);
-            if (seenBillYm.has(key)) {
-              billMap[key] = (billMap[key] || 0) + val;
-            } else {
-              seenBillYm.add(key);
-              billMap[key] = val;
-            }
+            seenBillYm.add(key);
+            billMap[key] = val;
           }
         }
-
-        if (!isMonthly) {
-          return { values: buckets.map((b) => billMap[b.key] || 0), meta: buckets.map(() => null) };
-        }
-
-        // Optional Daily sums for Calendar Match mode (and Bill vs. Meter mismatch detection)
-        let dailyStats = { sums: {}, dayCounts: {} };
-        if (monthlyMode === "calendar_match") {
-          try {
-            dailyStats = await this._fetchDailyYearSums(acct, yr);
-          } catch (_err) {
-            dailyStats = { sums: {}, dayCounts: {} };
-          }
-        }
-
-        const p = String(acct.prefix || "").replace(/^sensor\./, "");
-        const curKwh = Number(states[`sensor.${p}_current_period_usage`]?.state);
-        const values = [];
-        const metaArr = [];
-
-        for (const b of buckets) {
-          const ym = b.key;
-          const bVal = billMap[ym] || 0;
-          const dVal = dailyStats.sums[ym] || 0;
-          const dCnt = dailyStats.dayCounts[ym] || 0;
-          const expectedDays = ym === currentYm ? Math.max(1, currentDay) : this._daysInMonth(ym);
-          const coverageOk = dCnt >= Math.max(1, Math.floor(expectedDays * 0.8));
-          const parsed = billMeta[ym];
-          const isEst = parsed?.reading_type === "Estimated";
-          const mismatch = bVal > 0 && dVal > 0 && coverageOk && Math.abs(bVal - dVal) / bVal > 0.15;
-
-          if (monthlyMode === "calendar_match" && dVal > 0 && coverageOk) {
-            values.push(dVal);
-            let tag = `Daily ${dCnt}/${expectedDays}d`;
-            if (isEst) tag += " · PDF Est.";
-            if (mismatch) tag += ` · Bill: ${bVal.toFixed(1)}`;
-            metaArr.push({ source: "daily", tag, estimated: isEst, mismatch });
-          } else if (bVal > 0) {
-            values.push(bVal);
-            const rt = parsed?.reading_type || "";
-            const rng = parsed?.period_start && parsed?.period_end
-              ? `${this._fmtDateShort(parsed.period_start)}–${this._fmtDateShort(parsed.period_end)}`
-              : "";
-            const tag = rt
-              ? `Billed · ${rt}${rng ? ` (${rng})` : ""}`
-              : rng
-              ? `Billed (${rng})`
-              : "Billed";
-            metaArr.push({ source: "bill", tag, estimated: isEst, mismatch: false });
-          } else if (ym === currentYm && Number.isFinite(curKwh) && curKwh > 0) {
-            values.push(curKwh);
-            metaArr.push({ source: "live", tag: "Live cycle", estimated: false, mismatch: false });
-          } else {
-            values.push(0);
-            metaArr.push(null);
-          }
-        }
-        return { values, meta: metaArr };
-      } catch (_err) {
-        return { values: buckets.map(() => 0), meta: buckets.map(() => null) };
       }
+
+      if (!isMonthly) {
+        return { values: buckets.map((b) => billMap[b.key] || 0), meta: buckets.map(() => null) };
+      }
+
+      // Optional Daily sums for Calendar Match mode (and Bill vs. Meter mismatch detection)
+      let dailyStats = { sums: {}, dayCounts: {} };
+      if (monthlyMode === "calendar_match") {
+        try {
+          dailyStats = await this._fetchDailyYearSums(acct, yr);
+        } catch (_err) {
+          dailyStats = { sums: {}, dayCounts: {} };
+        }
+      }
+
+      const p = String(acct.prefix || "").replace(/^sensor\./, "");
+      const curKwh = Number(states[`sensor.${p}_current_period_usage`]?.state);
+      const values = [];
+      const metaArr = [];
+
+      for (const b of buckets) {
+        const ym = b.key;
+        const bVal = billMap[ym] || 0;
+        const dVal = dailyStats.sums[ym] || 0;
+        const dCnt = dailyStats.dayCounts[ym] || 0;
+        const expectedDays = ym === currentYm ? Math.max(1, currentDay) : this._daysInMonth(ym);
+        const coverageOk = dCnt >= Math.max(1, Math.floor(expectedDays * 0.8));
+        const parsed = billMeta[ym];
+        const isEst = parsed?.reading_type === "Estimated";
+        const mismatch = bVal > 0 && dVal > 0 && coverageOk && Math.abs(bVal - dVal) / bVal > 0.15;
+
+        if (monthlyMode === "calendar_match" && dVal > 0 && coverageOk) {
+          values.push(dVal);
+          let tag = `Daily ${dCnt}/${expectedDays}d`;
+          if (isEst) tag += " · PDF Est.";
+          if (mismatch) tag += ` · Bill: ${bVal.toFixed(1)}`;
+          metaArr.push({ source: "daily", tag, estimated: isEst, mismatch });
+        } else if (bVal > 0) {
+          values.push(bVal);
+          const rt = parsed?.reading_type || "";
+          const rng = parsed?.period_start && parsed?.period_end
+            ? `${this._fmtDateShort(parsed.period_start)}–${this._fmtDateShort(parsed.period_end)}`
+            : "";
+          const tag = rt
+            ? `Billed · ${rt}${rng ? ` (${rng})` : ""}`
+            : rng
+            ? `Billed (${rng})`
+            : "Billed";
+          metaArr.push({ source: "bill", tag, estimated: isEst, mismatch: false });
+        } else if (ym === currentYm && Number.isFinite(curKwh) && curKwh > 0) {
+          values.push(curKwh);
+          metaArr.push({ source: "live", tag: "Live cycle", estimated: false, mismatch: false });
+        } else {
+          values.push(0);
+          metaArr.push(null);
+        }
+      }
+      return { values, meta: metaArr };
     });
 
     const [acctResults, solarMap] = await Promise.all([
