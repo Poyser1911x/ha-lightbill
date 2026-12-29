@@ -13,6 +13,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     EntitySelector,
     EntitySelectorConfig,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -30,6 +33,7 @@ from .const import (
     CONF_ENABLE_OUTAGES,
     CONF_ENCRYPTION_IV,
     CONF_ENCRYPTION_KEY,
+    CONF_MONTHLY_CALC_MODE,
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
@@ -44,6 +48,8 @@ from .const import (
     DEFAULT_ENCRYPTION_KEY,
     DEFAULT_SCAN_INTERVAL_MINUTES,
     DOMAIN,
+    MONTHLY_MODE_BILLED_MONTHS,
+    MONTHLY_MODE_CALENDAR_MATCH,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -171,6 +177,9 @@ class MyJPSOptionsFlow(config_entries.OptionsFlow):
         current_solar_energy = self.config_entry.options.get(CONF_SOLAR_ENERGY_ENTITY)
         current_solar_battery = self.config_entry.options.get(CONF_SOLAR_BATTERY_ENTITY)
         current_solar_load = self.config_entry.options.get(CONF_SOLAR_LOAD_ENTITY)
+        current_monthly_mode = self.config_entry.options.get(
+            CONF_MONTHLY_CALC_MODE, MONTHLY_MODE_CALENDAR_MATCH
+        )
 
         schema: dict[Any, Any] = {
             vol.Optional(CONF_ENABLE_OUTAGES, default=current_outages): bool,
@@ -178,6 +187,23 @@ class MyJPSOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(
                 CONF_SCAN_INTERVAL, default=current_interval
             ): vol.All(vol.Coerce(int), vol.Range(min=15, max=720)),
+            vol.Optional(
+                CONF_MONTHLY_CALC_MODE, default=current_monthly_mode
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        {
+                            "value": MONTHLY_MODE_CALENDAR_MATCH,
+                            "label": "Calendar Match — Sum daily meter reads (fallback to bill PDF)",
+                        },
+                        {
+                            "value": MONTHLY_MODE_BILLED_MONTHS,
+                            "label": "Billed Months — Use JPS invoices aligned by PDF period dates",
+                        },
+                    ],
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
             vol.Optional(CONF_SHOW_COMBINED_CARD, default=current_combined): bool,
             vol.Optional(
                 CONF_SOLAR_ENERGY_ENTITY,

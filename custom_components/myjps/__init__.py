@@ -25,6 +25,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import MyJPSClient
 from .const import (
     CONF_ACCESS_TOKEN,
+    CONF_MONTHLY_CALC_MODE,
     CONF_REFRESH_TOKEN,
     CONF_SHOW_COMBINED_CARD,
     CONF_SHOW_IN_SIDEBAR,
@@ -34,6 +35,7 @@ from .const import (
     CONF_TOKEN_EXPIRES_AT,
     CONF_USER_ID,
     DOMAIN,
+    MONTHLY_MODE_CALENDAR_MATCH,
     PLATFORMS,
 )
 from .coordinator import MyJPSCoordinator
@@ -265,8 +267,11 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
         async def handle_get_solar_config(_call: ServiceCall) -> ServiceResponse:
             coordinators: dict[str, MyJPSCoordinator] = hass.data.get(DOMAIN, {})
+            monthly_mode = MONTHLY_MODE_CALENDAR_MATCH
             for coord in coordinators.values():
                 opts = coord.entry.options or {}
+                if opts.get(CONF_MONTHLY_CALC_MODE):
+                    monthly_mode = str(opts[CONF_MONTHLY_CALC_MODE])
                 energy = opts.get(CONF_SOLAR_ENERGY_ENTITY) or ""
                 if energy:
                     return {
@@ -274,12 +279,14 @@ def _async_register_services(hass: HomeAssistant) -> None:
                         "solar_energy_entity": energy,
                         "solar_battery_entity": opts.get(CONF_SOLAR_BATTERY_ENTITY) or "",
                         "solar_load_entity": opts.get(CONF_SOLAR_LOAD_ENTITY) or "",
+                        "monthly_calc_mode": monthly_mode,
                     }
             return {
                 "show_combined_card": False,
                 "solar_energy_entity": "",
                 "solar_battery_entity": "",
                 "solar_load_entity": "",
+                "monthly_calc_mode": monthly_mode,
             }
 
         hass.services.async_register(

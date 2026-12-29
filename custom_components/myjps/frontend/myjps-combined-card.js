@@ -26,7 +26,8 @@ class MyJPSCombinedCard extends HTMLElement {
     this._lastTodayIso = this._date;
     this._loading = false;
     this._lastFetchKey = "";
-    this._series = null; // { labels, tooltipLabels, perAccount: [[...]], solar: [...] }
+    this._series = null; // { buckets, perAccount: [[...]], solar: [...], perAccountMeta: [[...]] }
+    this._dailyYearCache = {}; // { "acct|YYYY": { sums, dayCounts } }
     this._backfill = null; // { daily: { "YYYY-MM-DD": kwh }, monthly: { "YYYY-MM": kwh } }
     this._backfillLoaded = false;
     this._ivMenuOpen = false;
@@ -509,16 +510,79 @@ class MyJPSCombinedCard extends HTMLElement {
     return `${yr}-${String(mo).padStart(2, "0")}`;
   }
 
+  _billMetaByMonthForAccount(acct) {
+    const p = String(acct?.prefix || "").replace(/^sensor\./, "");
+    const bills = this._hass?.states?.[`sensor.${p}_latest_bill_pdf`]?.attributes?.bills || [];
+    const map = {};
+    for (const b of bills) {
+      const ym = b.usage_month || this._billMonthKey(b.period_end || b.date_read || b.billDate || "");
+      if (!ym) continue;
+      if (!map[ym] || (b.reading_type && !map[ym].reading_type)) {
+        map[ym] = b;
+      }
+    }
+    return map;
+  }
+
+  _daysInMonth(ym) {
+    const y = Number(ym.slice(0, 4));
+    const m = Number(ym.slice(5, 7));
+    return new Date(y, m, 0).getDate();
+  }
+
+  async _fetchDailyYearSums(acct, yr) {
+    const currentYr = this._todayIso().slice(0, 4);
+    const cacheKey = `${acct.accountNumber}|${yr}`;
+    // Past years never change; reuse cached daily sums to avoid repeat API calls.
+    if (yr < currentYr && this._dailyYearCache[cacheKey]) {
+      return this._dailyYearCache[cacheKey];
+    }
+    const endDate = yr === currentYr ? this._todayIso() : `${yr}-12-31`;
+    const resp = await this._hass.callWS({
+      type: "call_service",
+      domain: "myjps",
+      service: "get_usage_history",
+      service_data: {
+        account_number: acct.accountNumber,
+        interval_type: "Daily",
+        start_date: `${yr}-01-01`,
+        end_date: endDate,
+      },
+      return_response: true,
+    });
+    const items = resp?.response?.usage || [];
+    const sums = {};
+    const daysSeen = {};
+    for (const it of items) {
+      const d = String(it.readDate || "").slice(0, 10);
+      if (!d.startsWith(yr)) continue;
+      const ym = d.slice(0, 7);
+      const val = Number(it.usageValue ?? it.usage ?? 0);
+      if (!Number.isFinite(val)) continue;
+      sums[ym] = (sums[ym] || 0) + val;
+      if (!daysSeen[ym]) daysSeen[ym] = new Set();
+      daysSeen[ym].add(d);
+    }
+    const dayCounts = {};
+    for (const [ym, set] of Object.entries(daysSeen)) {
+      dayCounts[ym] = set.size;
+    }
+    const result = { sums, dayCounts };
+    if (yr < currentYr) this._dailyYearCache[cacheKey] = result;
+    return result;
+  }
+
   async _refreshData() {
     if (!this._hass || !this._accounts.length || !this._solarConfig?.solar_energy_entity) return;
     const [startIso, endIso] = this._dateRange();
     const isMonthly = this._interval === "Monthly";
-    // Extend JPS Monthly fetch into mid-January of the next year so early-Jan bills
-    // attributed to December (read day <= 15) are included.
-    const jpsEndIso = isMonthly ? `${Number(endIso.slice(0, 4)) + 1}-01-15` : endIso;
+    const monthlyMode = this._solarConfig?.monthly_calc_mode || "calendar_match";
+    const yr = endIso.slice(0, 4);
+    const jpsEndIso = isMonthly ? `${Number(yr) + 1}-01-15` : endIso;
     const currentYm = this._todayIso().slice(0, 7);
+    const currentDay = Number(this._todayIso().slice(8, 10));
     const states = this._hass?.states || {};
-    const fetchKey = `${this._interval}|${startIso}|${endIso}|${this._accounts.map((a) => a.accountNumber).join(",")}|${this._solarConfig.solar_energy_entity}`;
+    const fetchKey = `${this._interval}|${monthlyMode}|${startIso}|${endIso}|${this._accounts.map((a) => a.accountNumber).join(",")}|${this._solarConfig.solar_energy_entity}`;
     if (fetchKey === this._lastFetchKey && this._series) return;
     this._lastFetchKey = fetchKey;
     this._loading = true;
@@ -540,39 +604,107 @@ class MyJPSCombinedCard extends HTMLElement {
           return_response: true,
         });
         const items = resp?.response?.usage || [];
-        const map = {};
+        const billMap = {};
+        const billMeta = isMonthly ? this._billMetaByMonthForAccount(acct) : {};
+        const seenBillYm = new Set();
+
         for (const it of items) {
           const rd = String(it.readDate || it.intervalStartTime || "");
           if (!rd) continue;
-          let key;
-          if (this._interval === "Hourly") key = rd.slice(0, 13);
-          else if (this._interval === "Daily") key = rd.slice(0, 10);
-          else if (this._interval === "Weekly") key = this._mondayIso(rd.slice(0, 10));
-          else key = this._billMonthKey(rd);
-          map[key] = (map[key] || 0) + Number(it.usageValue ?? it.usage ?? 0);
-        }
-        // If the current calendar month hasn't been billed yet, show live current-period usage.
-        if (isMonthly && !(map[currentYm] > 0)) {
-          const p = String(acct.prefix || "").replace(/^sensor\./, "");
-          const curKwh = Number(states[`sensor.${p}_current_period_usage`]?.state);
-          if (Number.isFinite(curKwh) && curKwh > 0) {
-            map[currentYm] = curKwh;
+          const val = Number(it.usageValue ?? it.usage ?? 0);
+          if (!isMonthly) {
+            let key;
+            if (this._interval === "Hourly") key = rd.slice(0, 13);
+            else if (this._interval === "Daily") key = rd.slice(0, 10);
+            else key = this._mondayIso(rd.slice(0, 10));
+            billMap[key] = (billMap[key] || 0) + val;
+          } else {
+            // Prefer exact PDF billing period month if parsed; otherwise fall back to _billMonthKey.
+            const bDate = rd.slice(0, 10);
+            const matchedMeta = Object.values(billMeta).find(
+              (m) => (m.date_read || String(m.billDate || "").slice(0, 10)) === bDate
+            );
+            const key = matchedMeta?.usage_month || this._billMonthKey(rd);
+            if (seenBillYm.has(key)) {
+              billMap[key] = (billMap[key] || 0) + val;
+            } else {
+              seenBillYm.add(key);
+              billMap[key] = val;
+            }
           }
         }
-        return buckets.map((b) => map[b.key] || 0);
+
+        if (!isMonthly) {
+          return { values: buckets.map((b) => billMap[b.key] || 0), meta: buckets.map(() => null) };
+        }
+
+        // Optional Daily sums for Calendar Match mode (and Bill vs. Meter mismatch detection)
+        let dailyStats = { sums: {}, dayCounts: {} };
+        if (monthlyMode === "calendar_match") {
+          try {
+            dailyStats = await this._fetchDailyYearSums(acct, yr);
+          } catch (_err) {
+            dailyStats = { sums: {}, dayCounts: {} };
+          }
+        }
+
+        const p = String(acct.prefix || "").replace(/^sensor\./, "");
+        const curKwh = Number(states[`sensor.${p}_current_period_usage`]?.state);
+        const values = [];
+        const metaArr = [];
+
+        for (const b of buckets) {
+          const ym = b.key;
+          const bVal = billMap[ym] || 0;
+          const dVal = dailyStats.sums[ym] || 0;
+          const dCnt = dailyStats.dayCounts[ym] || 0;
+          const expectedDays = ym === currentYm ? Math.max(1, currentDay) : this._daysInMonth(ym);
+          const coverageOk = dCnt >= Math.max(1, Math.floor(expectedDays * 0.8));
+          const parsed = billMeta[ym];
+          const isEst = parsed?.reading_type === "Estimated";
+          const mismatch = bVal > 0 && dVal > 0 && coverageOk && Math.abs(bVal - dVal) / bVal > 0.15;
+
+          if (monthlyMode === "calendar_match" && dVal > 0 && coverageOk) {
+            values.push(dVal);
+            let tag = `Daily ${dCnt}/${expectedDays}d`;
+            if (isEst) tag += " · PDF Est.";
+            if (mismatch) tag += ` · Bill: ${bVal.toFixed(1)}`;
+            metaArr.push({ source: "daily", tag, estimated: isEst, mismatch });
+          } else if (bVal > 0) {
+            values.push(bVal);
+            const rt = parsed?.reading_type || "";
+            const rng = parsed?.period_start && parsed?.period_end
+              ? `${this._fmtDateShort(parsed.period_start)}–${this._fmtDateShort(parsed.period_end)}`
+              : "";
+            const tag = rt
+              ? `Billed · ${rt}${rng ? ` (${rng})` : ""}`
+              : rng
+              ? `Billed (${rng})`
+              : "Billed";
+            metaArr.push({ source: "bill", tag, estimated: isEst, mismatch: false });
+          } else if (ym === currentYm && Number.isFinite(curKwh) && curKwh > 0) {
+            values.push(curKwh);
+            metaArr.push({ source: "live", tag: "Live cycle", estimated: false, mismatch: false });
+          } else {
+            values.push(0);
+            metaArr.push(null);
+          }
+        }
+        return { values, meta: metaArr };
       } catch (_err) {
-        return buckets.map(() => 0);
+        return { values: buckets.map(() => 0), meta: buckets.map(() => null) };
       }
     });
 
-    const [perAccount, solarMap] = await Promise.all([
+    const [acctResults, solarMap] = await Promise.all([
       Promise.all(acctPromises),
       this._fetchSolarStats(startIso, endIso),
     ]);
 
     this._series = {
       buckets,
-      perAccount,
+      perAccount: acctResults.map((r) => r.values),
+      perAccountMeta: acctResults.map((r) => r.meta),
       solar: buckets.map((b) => solarMap[b.key] || 0),
     };
     this._loading = false;
@@ -970,6 +1102,8 @@ class MyJPSCombinedCard extends HTMLElement {
         .tooltip[hidden] { display: none; }
         .tt-head { font-weight: 700; color: #94a3b8; margin-bottom: 6px; font-size: 0.72rem; }
         .tt-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+        .tt-src { font-size: 0.65rem; color: #94a3b8; margin: -1px 0 3px 16px; white-space: nowrap; }
+        .tt-src.est { color: #fbbf24; font-weight: 600; }
         .tt-lbl { display: inline-flex; align-items: center; gap: 6px; }
         .tt-total { border-top: 1px solid rgba(148,163,184,0.22); margin-top: 5px; padding-top: 5px; font-weight: 800; color: #fff; }
         .tt-cost { color: #ffd100; font-weight: 700; }
@@ -1213,8 +1347,12 @@ class MyJPSCombinedCard extends HTMLElement {
             .map((a, aIdx) => {
               const v = perAccount[aIdx]?.[i] || 0;
               gridSum += v;
+              const meta = this._series?.perAccountMeta?.[aIdx]?.[i] || null;
               const [c1, c2] = ACCOUNT_PALETTE[aIdx % ACCOUNT_PALETTE.length];
-              return `<div class="tt-row"><span class="tt-lbl"><span class="swatch" style="background:linear-gradient(180deg,${c1},${c2})"></span>${this._esc(a.title)} (JPS)</span><strong>${v.toFixed(3)} kWh</strong></div>`;
+              const srcLine = meta?.tag
+                ? `<div class="tt-src ${meta.estimated || meta.mismatch ? "est" : ""}">${meta.estimated || meta.mismatch ? "⚠ " : ""}${this._esc(meta.tag)}</div>`
+                : "";
+              return `<div class="tt-row"><span class="tt-lbl"><span class="swatch" style="background:linear-gradient(180deg,${c1},${c2})"></span>${this._esc(a.title)} (JPS)</span><strong>${v.toFixed(3)} kWh</strong></div>${srcLine}`;
             })
             .join("");
           const sol = solarVals[i] || 0;

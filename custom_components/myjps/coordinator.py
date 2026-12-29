@@ -10,9 +10,11 @@ from zoneinfo import ZoneInfo
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import MyJPSAuthError, MyJPSClient, MyJPSError
+from .bill_parser import MyJPSBillParserCache
 from .const import (
     CONF_ACCESS_TOKEN,
     CONF_ENABLE_OUTAGES,
@@ -84,6 +86,7 @@ class MyJPSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         self.client = client
         self.entry = entry
+        self._bill_parser = MyJPSBillParserCache(hass, async_get_clientsession(hass))
         minutes = int(
             entry.options.get(
                 CONF_SCAN_INTERVAL,
@@ -167,11 +170,14 @@ class MyJPSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
                 bill_locations: list[dict[str, Any]] = []
                 try:
-                    bill_locations = await self.client.async_get_bill_locations(
+                    raw_bills = await self.client.async_get_bill_locations(
                         acct_num, today - timedelta(days=365)
                     )
+                    bill_locations, _parsed = await self._bill_parser.async_enrich_bills(
+                        acct_num, raw_bills
+                    )
                 except Exception as exc:  # pylint: disable=broad-except
-                    _LOGGER.warning("Failed to fetch bill locations for %s: %s", acct_num, exc)
+                    _LOGGER.warning("Failed to fetch/parse bill locations for %s: %s", acct_num, exc)
 
                 monthly_usage = sorted(
                     acct.get("usageDetail") or [],

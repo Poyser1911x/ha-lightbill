@@ -25,6 +25,10 @@ CONF_SHOW_COMBINED_CARD = "show_combined_card"
 CONF_SOLAR_ENERGY_ENTITY = "solar_energy_entity"
 CONF_SOLAR_BATTERY_ENTITY = "solar_battery_entity"
 CONF_SOLAR_LOAD_ENTITY = "solar_load_entity"
+CONF_MONTHLY_CALC_MODE = "monthly_calc_mode"
+
+MONTHLY_MODE_CALENDAR_MATCH = "calendar_match"
+MONTHLY_MODE_BILLED_MONTHS = "billed_months"
 
 DEFAULT_SCAN_INTERVAL_MINUTES = 60
 

@@ -202,6 +202,7 @@ class MyJPSPanel extends HTMLElement {
       chevRight: '<polyline points="9 18 15 12 9 6"/>',
       menu: '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>',
       refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+      info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
       x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     };
     return `<svg class="lucide" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
@@ -597,6 +598,15 @@ class MyJPSPanel extends HTMLElement {
           border: 1px solid var(--divider-color, rgba(148,163,184,0.16));
           border-radius: 14px;
         }
+        .info-section { padding: 12px 14px; border-radius: 12px; background: rgba(148,163,184,0.07); border: 1px solid var(--divider-color, rgba(148,163,184,0.16)); }
+        .info-section h3 { margin: 0 0 6px; font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+        .info-section p, .info-section li { margin: 0; font-size: 0.79rem; color: var(--secondary-text-color); line-height: 1.48; }
+        .info-section ul { margin: 4px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+        .info-mode-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: rgba(16,185,129,0.14); color: #059669; border: 1px solid rgba(16,185,129,0.3); }
+        .info-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .info-tag { font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--divider-color, rgba(148,163,184,0.25)); background: rgba(148,163,184,0.1); color: var(--primary-text-color); }
+        .info-tag.ok { background: rgba(16,185,129,0.14); color: #059669; border-color: rgba(16,185,129,0.3); }
+        .info-tag.warn { background: rgba(245,158,11,0.16); color: #d97706; border-color: rgba(245,158,11,0.38); }
         .panel-footer {
           text-align: center;
           margin: 8px 36px 0;
@@ -618,7 +628,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" src="/myjps_static/icon.png?v=2.6.6" alt="MyJPS" />
+          <img class="brand-logo" src="/myjps_static/icon.png?v=2.7.0" alt="MyJPS" />
           <div>
             <h1>MyJPS Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
@@ -626,6 +636,7 @@ class MyJPSPanel extends HTMLElement {
         </div>
         <div class="right-bar">
           <div class="chips" id="chips"></div>
+          <button class="chip" id="btnInfo" title="How calculations, modes &amp; bill parsing work">${this._icon("info", 14)}<span>Data &amp; Accuracy</span></button>
           <button class="chip" id="btnRefresh" title="Refresh all MyJPS sensors now">${this._icon("refresh", 14)}<span>Refresh</span></button>
           <div class="theme-wrap">
             <button class="chip" id="btnTheme" title="Switch theme">${this._icon("palette", 14)}<span id="activeThemeLabel">Theme</span></button>
@@ -651,6 +662,15 @@ class MyJPSPanel extends HTMLElement {
             <button class="alerts-close" id="alertsClose">${this._icon("x", 13)}Close</button>
           </div>
           <div class="alerts-list" id="alertsList"></div>
+        </div>
+      </div>
+      <div class="alerts-backdrop" id="infoBackdrop" hidden>
+        <div class="alerts-modal" role="dialog" aria-label="Data and Accuracy">
+          <div class="alerts-head">
+            <h2>${this._icon("info", 16)}Data &amp; Accuracy</h2>
+            <button class="alerts-close" id="infoClose">${this._icon("x", 13)}Close</button>
+          </div>
+          <div class="alerts-list" id="infoBody"></div>
         </div>
       </div>
     `;
@@ -779,6 +799,68 @@ class MyJPSPanel extends HTMLElement {
     if (closeBtn) {
       closeBtn.addEventListener("click", () => this._toggleAlerts(false));
     }
+
+    const btnInfo = this.shadowRoot.getElementById("btnInfo");
+    const infoBackdrop = this.shadowRoot.getElementById("infoBackdrop");
+    const infoClose = this.shadowRoot.getElementById("infoClose");
+    if (btnInfo) {
+      btnInfo.addEventListener("click", () => this._toggleInfo(true));
+    }
+    if (infoBackdrop) {
+      infoBackdrop.addEventListener("click", (e) => {
+        if (e.target === infoBackdrop) this._toggleInfo(false);
+      });
+    }
+    if (infoClose) {
+      infoClose.addEventListener("click", () => this._toggleInfo(false));
+    }
+  }
+
+  _toggleInfo(open) {
+    const backdrop = this.shadowRoot.getElementById("infoBackdrop");
+    const body = this.shadowRoot.getElementById("infoBody");
+    if (!backdrop || !body) return;
+    if (!open) {
+      backdrop.hidden = true;
+      return;
+    }
+    const mode = this._solarConfig?.monthly_calc_mode || "calendar_match";
+    const isCalendar = mode !== "billed_months";
+    body.innerHTML = `
+      <div class="info-section">
+        <h3>Active Monthly Mode <span class="info-mode-pill">${isCalendar ? "Calendar Match" : "Billed Months"}</span></h3>
+        <p>Change this anytime under <strong>Settings → Devices &amp; Services → MyJPS → Configure → General &amp; Solar Settings</strong>.</p>
+        <ul>
+          <li><strong>Calendar Match (Default):</strong> Sums actual JPS Daily meter reads for each calendar month (<code>Dec 1–31</code> JPS vs <code>Dec 1–31</code> Solar). Auto-falls back to the aligned PDF bill when a month has &lt; 80% daily coverage (non-AMI or meter gap).</li>
+          <li><strong>Billed Months:</strong> Displays official JPS Monthly bills placed in the month containing the majority of the bill's exact PDF period dates (e.g., <code>Nov 3 – Dec 4</code> → <strong>Nov</strong>).</li>
+        </ul>
+      </div>
+      <div class="info-section">
+        <h3>Badge &amp; Tooltip Legend</h3>
+        <p>Every new bill PDF is parsed <strong>once</strong> and cached locally in Home Assistant so you can see exactly where each number came from (no personal info is stored).</p>
+        <div class="info-legend">
+          <span class="info-tag ok">Actual</span>
+          <span class="info-tag warn">Estimated</span>
+          <span class="info-tag">Daily 31/31d</span>
+          <span class="info-tag">Live cycle</span>
+          <span class="info-tag warn">⚠ Bill vs. Meter</span>
+        </div>
+        <ul style="margin-top:6px;">
+          <li><strong>Actual / Estimated:</strong> Pulled directly from the JPS invoice PDF <code>READING TYPE</code> line.</li>
+          <li><strong>Bill vs. Meter warning:</strong> Flags when a bill differs by &gt; 15% from actual daily meter reads in the same month.</li>
+          <li><strong>Live cycle:</strong> Current unbilled month shown using <code>current_period_usage</code> until JPS issues the next invoice.</li>
+        </ul>
+      </div>
+      <div class="info-section">
+        <h3>JMD Cost &amp; Solar Savings</h3>
+        <p>Estimated cost uses a kWh-weighted blended rate from each account's latest bill. On RT10 accounts, early-cycle charges (&lt; 100 kWh) can differ slightly from the flat estimate because of Tier 1 base pricing and the fixed Customer Charge. Above 100 kWh, Fuel, IPP, FX, and GCT make the marginal kWh rate closely match the blended estimate.</p>
+      </div>
+      <div class="info-section">
+        <h3>Solar Backfill &amp; Live Tracking</h3>
+        <p>Combined Solar uses Home Assistant's local Long-Term Statistics (zero ongoing solar cloud API calls). Optional one-time Deye Cloud backfill imports past daily/monthly records into HA storage and discards your credentials immediately.</p>
+      </div>
+    `;
+    backdrop.hidden = false;
   }
 
   _esc(val) {
@@ -999,6 +1081,7 @@ class MyJPSPanel extends HTMLElement {
       } else if (!grid.contains(card)) {
         grid.appendChild(card);
       }
+      card.monthlyCalcMode = this._solarConfig?.monthly_calc_mode || "calendar_match";
       card.hass = this._hass;
     }
 

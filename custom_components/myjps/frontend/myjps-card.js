@@ -1,5 +1,5 @@
 /**
- * MyJPS Dashboard Card for Home Assistant (v2.6.5)
+ * MyJPS Dashboard Card for Home Assistant (v2.7.0)
  *
  * Self-contained Lovelace custom card (no build step required).
  * - Instant display for cached sensors, bills, monthly history & meter check timeline.
@@ -21,6 +21,7 @@ class MyJPSCard extends HTMLElement {
       ...config,
     };
     this._interval = "Hourly";
+    this._monthlyCalcMode = "calendar_match";
     this._cycleGranularity = "Days";
     this._cycleOffset = 0;
     this._cycleRawItems = null;
@@ -736,6 +737,29 @@ class MyJPSCard extends HTMLElement {
     return d.toISOString().slice(0, 10);
   }
 
+  set monthlyCalcMode(mode) {
+    const next = mode === "billed_months" ? "billed_months" : "calendar_match";
+    if (next !== this._monthlyCalcMode) {
+      this._monthlyCalcMode = next;
+      this._lastFetchKey = "";
+      this._liveSeries = null;
+      if (this._hass) this._render();
+    }
+  }
+
+  _billMetaByUsageMonth() {
+    const bills = this._entity("latest_bill_pdf")?.attributes?.bills || [];
+    const map = {};
+    for (const b of bills) {
+      const ym = b.usage_month || this._billMonthKey(b.period_end || b.date_read || b.billDate || "");
+      if (!ym) continue;
+      if (!map[ym] || (b.reading_type && !map[ym].reading_type)) {
+        map[ym] = b;
+      }
+    }
+    return map;
+  }
+
   _billMonthKey(raw) {
     const s = String(raw || "").trim();
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -860,7 +884,9 @@ class MyJPSCard extends HTMLElement {
     }
     const yr = String(dateIso).slice(0, 4);
     const currentYm = this._todayIso().slice(0, 7);
+    const billMeta = this._billMetaByUsageMonth();
     const byMonth = {};
+    const notesByMonth = {};
     (items || []).forEach((i) => {
       const raw = i.readDate || i.intervalStartTime || "";
       const ym = this._billMonthKey(raw);
@@ -872,6 +898,7 @@ class MyJPSCard extends HTMLElement {
       const curKwh = Number(this._entity("current_period_usage")?.state);
       if (Number.isFinite(curKwh) && curKwh > 0) {
         byMonth[currentYm] = curKwh;
+        notesByMonth[currentYm] = "Live cycle so far";
       }
     }
     return Array.from({ length: 12 }, (_, mIdx) => {
@@ -879,10 +906,30 @@ class MyJPSCard extends HTMLElement {
       const ym = `${yr}-${mm}`;
       const d = new Date(`${ym}-15T12:00:00`);
       const m = d.toLocaleDateString("en-US", { month: "short" });
+      const meta = billMeta[ym];
+      let note = notesByMonth[ym] || "";
+      let isEstimated = false;
+      if (meta && !note && (byMonth[ym] || 0) > 0) {
+        const rt = meta.reading_type || "";
+        const range = meta.period_start && meta.period_end
+          ? `${this._fmtDateShort(meta.period_start)} – ${this._fmtDateShort(meta.period_end)}`
+          : "";
+        if (rt === "Estimated") {
+          isEstimated = true;
+          note = `⚠ Billed · Estimated${range ? ` (${range})` : ""}`;
+        } else if (rt === "Actual") {
+          note = `Billed · Actual${range ? ` (${range})` : ""}`;
+        } else if (range) {
+          note = `Billed (${range})`;
+        }
+      }
       return {
         label: `${m} ${yr}`,
         short: m,
         val: byMonth[ym] || 0,
+        note,
+        estimated: isEstimated,
+        live: ym === currentYm && notesByMonth[ym] === "Live cycle so far",
       };
     });
   }
@@ -991,9 +1038,15 @@ class MyJPSCard extends HTMLElement {
           if (estRate > 0 && s.val > 0) {
             costText = `~JMD ${(s.val * estRate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
           }
+          if (s.note) noteText = s.note;
           const delay = Math.min(idx * 22, 480);
           const animCls = effectiveVal > 0 && shouldAnimateBars ? "bar-anim" : "";
-          rectHtml = `<rect class="bar-rect ${animCls}" style="animation-delay:${delay}ms" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${fill}" />`;
+          const extraAttrs = s.live
+            ? ' stroke="rgba(16,185,129,0.75)" stroke-width="1.3" stroke-dasharray="3 2"'
+            : s.estimated
+            ? ' stroke="rgba(245,158,11,0.85)" stroke-width="1.4"'
+            : "";
+          rectHtml = `<rect class="bar-rect ${animCls}" style="animation-delay:${delay}ms" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${fill}"${extraAttrs} />`;
         }
         return `<g class="bar-group" data-label="${s.label.replace(/"/g, "&quot;")}" data-val="${valText}" data-cost="${costText}" data-note="${noteText.replace(/"/g, "&quot;")}" data-pending="${isPending ? "1" : ""}" data-x="${(((x + bw / 2) / w) * 100).toFixed(2)}">
           <rect class="bar-hit" x="${hitX.toFixed(1)}" y="0" width="${hitW.toFixed(1)}" height="${h}" fill="transparent" />
@@ -1788,7 +1841,13 @@ class MyJPSCard extends HTMLElement {
         .bills.drawer-anim .bill-row:nth-child(5) { animation-delay: 100ms; }
         .bills.drawer-anim .bill-row:nth-child(6) { animation-delay: 125ms; }
         .bills.drawer-anim .bill-row:nth-child(n+7) { animation-delay: 145ms; }
-        .bill-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; font-size: 0.84rem; border-top: 1px solid var(--divider-color, rgba(148,163,184,0.14)); }
+        .bill-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; font-size: 0.84rem; border-top: 1px solid var(--divider-color, rgba(148,163,184,0.14)); }
+        .bill-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .bill-meta-top { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+        .bill-period-sub { font-size: 0.71rem; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+        .bill-rt-badge { font-size: 0.65rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; letter-spacing: 0.02em; }
+        .bill-rt-badge.actual { background: rgba(16,185,129,0.14); color: #059669; border: 1px solid rgba(16,185,129,0.3); }
+        .bill-rt-badge.estimated { background: rgba(245,158,11,0.16); color: #d97706; border: 1px solid rgba(245,158,11,0.38); }
         .bill-row:first-child { border-top: none; }
         .bill-links a { color: #4e9cff; text-decoration: none; font-weight: 600; margin-left: 14px; font-size: 0.8rem; cursor: pointer; }
         .bill-links a:hover { text-decoration: underline; }
@@ -1974,15 +2033,26 @@ class MyJPSCard extends HTMLElement {
         ${this._billsOpen && bills.length
         ? `<div class="bills ${animBills ? "drawer-anim" : ""} ${this._closingBills ? "drawer-closing" : ""}">${bills
           .map(
-            (b) => `
+            (b) => {
+              const rt = b.reading_type || "";
+              const rtCls = rt === "Estimated" ? "estimated" : "actual";
+              const rtBadge = rt ? `<span class="bill-rt-badge ${rtCls}">${this._esc(rt)}</span>` : "";
+              const periodSub = b.period_start && b.period_end
+                ? `<span class="bill-period-sub">${this._fmtDateShort(b.period_start)} – ${this._fmtDateShort(b.period_end)}${b.period_days ? ` · ${b.period_days}d` : ""}${b.rate_class ? ` · ${this._esc(b.rate_class)}` : ""}</span>`
+                : "";
+              return `
                 <div class="bill-row">
-                  <span>${this._fmtDate(b.billDate)}</span>
+                  <div class="bill-meta">
+                    <div class="bill-meta-top"><span>${this._fmtDate(b.billDate)}</span>${rtBadge}</div>
+                    ${periodSub}
+                  </div>
                   <span class="bill-links">
                     ${(b.billPdfURL || b.billImageUrl) ? `<button class="quick-view-btn" data-qv-date="${this._esc(b.billDate || "")}" data-qv-pdf="${this._esc(b.billPdfURL || "")}" data-qv-img="${this._esc(b.billImageUrl || "")}" title="Quick view bill">${this._icon("eye", 12)}Quick View</button>` : ""}
                     ${b.billPdfURL ? `<a href="${b.billPdfURL}" target="_blank" rel="noopener">PDF${this._icon("extLink", 11)}</a>` : ""}
                     ${b.billImageUrl ? `<a href="${b.billImageUrl}" target="_blank" rel="noopener">Image${this._icon("extLink", 11)}</a>` : ""}
                   </span>
-                </div>`
+                </div>`;
+            }
           )
           .join("")}</div>`
         : ""

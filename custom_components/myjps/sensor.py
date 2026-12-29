@@ -314,6 +314,10 @@ class MyJPSLatestBillPdfSensor(_MyJPSAccountSensor):
         return {
             "latest_bill_date": latest.get("billDate"),
             "latest_bill_image_url": latest.get("billImageUrl"),
+            "latest_reading_type": latest.get("reading_type"),
+            "latest_period_start": latest.get("period_start"),
+            "latest_period_end": latest.get("period_end"),
+            "latest_rate_class": latest.get("rate_class"),
             "bill_count": len(bills),
             "bills": bills,
         }
