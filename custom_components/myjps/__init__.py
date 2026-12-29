@@ -365,8 +365,11 @@ def _async_register_services(hass: HomeAssistant) -> None:
             coordinators: dict[str, MyJPSCoordinator] = hass.data.get(DOMAIN, {})
             if not coordinators:
                 raise HomeAssistantError("MyJPS integration is not loaded.")
+            skip_reload = hass.data.setdefault(f"{DOMAIN}_skip_reload", set())
             for coord in list(coordinators.values()):
                 updated_opts = {**(coord.entry.options or {}), CONF_MONTHLY_CALC_MODE: mode}
+                # Avoid tearing down & reloading the entire integration for a pure UI calc-mode toggle.
+                skip_reload.add(coord.entry.entry_id)
                 hass.config_entries.async_update_entry(coord.entry, options=updated_opts)
 
         hass.services.async_register(
@@ -404,7 +407,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload entry when options are updated."""
+    """Reload entry when options are updated (skip for live UI-only mode switches)."""
+    skip_reload: set[str] | None = hass.data.get(f"{DOMAIN}_skip_reload")
+    if skip_reload and entry.entry_id in skip_reload:
+        skip_reload.discard(entry.entry_id)
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 
