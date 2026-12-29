@@ -491,9 +491,33 @@ class MyJPSCombinedCard extends HTMLElement {
     return map;
   }
 
+  _billMonthKey(raw) {
+    const s = String(raw || "").trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return s.slice(0, 7);
+    let yr = Number(m[1]);
+    let mo = Number(m[2]);
+    const day = Number(m[3]);
+    // JPS bills read in the first half of a month (e.g. Dec 4) cover the previous month's usage (Nov).
+    if (day >= 1 && day <= 15) {
+      mo -= 1;
+      if (mo < 1) {
+        mo = 12;
+        yr -= 1;
+      }
+    }
+    return `${yr}-${String(mo).padStart(2, "0")}`;
+  }
+
   async _refreshData() {
     if (!this._hass || !this._accounts.length || !this._solarConfig?.solar_energy_entity) return;
     const [startIso, endIso] = this._dateRange();
+    const isMonthly = this._interval === "Monthly";
+    // Extend JPS Monthly fetch into mid-January of the next year so early-Jan bills
+    // attributed to December (read day <= 15) are included.
+    const jpsEndIso = isMonthly ? `${Number(endIso.slice(0, 4)) + 1}-01-15` : endIso;
+    const currentYm = this._todayIso().slice(0, 7);
+    const states = this._hass?.states || {};
     const fetchKey = `${this._interval}|${startIso}|${endIso}|${this._accounts.map((a) => a.accountNumber).join(",")}|${this._solarConfig.solar_energy_entity}`;
     if (fetchKey === this._lastFetchKey && this._series) return;
     this._lastFetchKey = fetchKey;
@@ -511,7 +535,7 @@ class MyJPSCombinedCard extends HTMLElement {
             account_number: acct.accountNumber,
             interval_type: this._interval,
             start_date: startIso,
-            end_date: endIso,
+            end_date: jpsEndIso,
           },
           return_response: true,
         });
@@ -524,8 +548,16 @@ class MyJPSCombinedCard extends HTMLElement {
           if (this._interval === "Hourly") key = rd.slice(0, 13);
           else if (this._interval === "Daily") key = rd.slice(0, 10);
           else if (this._interval === "Weekly") key = this._mondayIso(rd.slice(0, 10));
-          else key = rd.slice(0, 7);
+          else key = this._billMonthKey(rd);
           map[key] = (map[key] || 0) + Number(it.usageValue ?? it.usage ?? 0);
+        }
+        // If the current calendar month hasn't been billed yet, show live current-period usage.
+        if (isMonthly && !(map[currentYm] > 0)) {
+          const p = String(acct.prefix || "").replace(/^sensor\./, "");
+          const curKwh = Number(states[`sensor.${p}_current_period_usage`]?.state);
+          if (Number.isFinite(curKwh) && curKwh > 0) {
+            map[currentYm] = curKwh;
+          }
         }
         return buckets.map((b) => map[b.key] || 0);
       } catch (_err) {

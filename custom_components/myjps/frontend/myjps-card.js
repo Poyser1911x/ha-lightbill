@@ -683,8 +683,10 @@ class MyJPSCard extends HTMLElement {
   async _fetchLiveSeries(accountNumber) {
     if (!accountNumber || !this._hass) return;
     const isCycle = this._interval === "Cycle";
+    const isMonthly = this._interval === "Monthly";
     const apiInterval = isCycle ? "Daily" : this._interval;
     const [startDate, endDate] = this._dateRangeFor(this._interval, this._date);
+    const apiEndDate = isMonthly ? `${Number(endDate.slice(0, 4)) + 1}-01-15` : endDate;
     const key = `${accountNumber}|${this._interval}|${startDate}|${endDate}`;
     if (key === this._lastFetchKey && (this._liveSeries || (isCycle && this._cycleRawItems))) {
       if (isCycle && this._cycleRawItems) {
@@ -708,7 +710,7 @@ class MyJPSCard extends HTMLElement {
           account_number: accountNumber,
           interval_type: apiInterval,
           start_date: startDate,
-          end_date: endDate,
+          end_date: apiEndDate,
         },
         return_response: true,
       });
@@ -732,6 +734,24 @@ class MyJPSCard extends HTMLElement {
     const diff = day === 0 ? -6 : 1 - day;
     d.setDate(d.getDate() + diff);
     return d.toISOString().slice(0, 10);
+  }
+
+  _billMonthKey(raw) {
+    const s = String(raw || "").trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return s.slice(0, 7);
+    let yr = Number(m[1]);
+    let mo = Number(m[2]);
+    const day = Number(m[3]);
+    // JPS bills read in the first half of a month (e.g. Dec 4) cover the previous month's usage (Nov).
+    if (day >= 1 && day <= 15) {
+      mo -= 1;
+      if (mo < 1) {
+        mo = 12;
+        yr -= 1;
+      }
+    }
+    return `${yr}-${String(mo).padStart(2, "0")}`;
   }
 
   _normalizeSeries(items, interval, dateIso) {
@@ -839,14 +859,21 @@ class MyJPSCard extends HTMLElement {
       return days;
     }
     const yr = String(dateIso).slice(0, 4);
+    const currentYm = this._todayIso().slice(0, 7);
     const byMonth = {};
     (items || []).forEach((i) => {
       const raw = i.readDate || i.intervalStartTime || "";
-      const ym = raw.slice(0, 7);
+      const ym = this._billMonthKey(raw);
       if (ym.startsWith(yr)) {
         byMonth[ym] = (byMonth[ym] || 0) + Number(i.usageValue ?? i.usage ?? 0);
       }
     });
+    if (!(byMonth[currentYm] > 0) && currentYm.startsWith(yr)) {
+      const curKwh = Number(this._entity("current_period_usage")?.state);
+      if (Number.isFinite(curKwh) && curKwh > 0) {
+        byMonth[currentYm] = curKwh;
+      }
+    }
     return Array.from({ length: 12 }, (_, mIdx) => {
       const mm = String(mIdx + 1).padStart(2, "0");
       const ym = `${yr}-${mm}`;
@@ -865,7 +892,7 @@ class MyJPSCard extends HTMLElement {
       const yr = this._date.slice(0, 4);
       const all = lastBilledEntity?.attributes?.monthly_history || [];
       const filtered = all.filter((i) =>
-        (i.intervalStartTime || "").startsWith(yr)
+        this._billMonthKey(i.intervalStartTime || i.readDate || "").startsWith(yr)
       );
       return this._normalizeSeries(filtered.length ? filtered : all.slice(-12), "Monthly", this._date);
     }
