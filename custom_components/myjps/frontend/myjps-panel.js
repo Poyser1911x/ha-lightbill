@@ -203,6 +203,7 @@ class MyJPSPanel extends HTMLElement {
       menu: '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>',
       refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
       info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
       x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     };
     return `<svg class="lucide" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
@@ -607,6 +608,32 @@ class MyJPSPanel extends HTMLElement {
         .info-tag { font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--divider-color, rgba(148,163,184,0.25)); background: rgba(148,163,184,0.1); color: var(--primary-text-color); }
         .info-tag.ok { background: rgba(16,185,129,0.14); color: #059669; border-color: rgba(16,185,129,0.3); }
         .info-tag.warn { background: rgba(245,158,11,0.16); color: #d97706; border-color: rgba(245,158,11,0.38); }
+        .settings-modal { max-width: 580px; }
+        .set-card { padding: 13px 15px; border-radius: 13px; background: rgba(148,163,184,0.07); border: 1px solid var(--divider-color, rgba(148,163,184,0.16)); display: flex; flex-direction: column; gap: 10px; }
+        .set-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .set-title { margin: 0; font-size: 0.87rem; font-weight: 700; color: var(--primary-text-color); }
+        .set-desc { margin: 2px 0 0; font-size: 0.76rem; color: var(--secondary-text-color); line-height: 1.42; }
+        .seg-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: rgba(148,163,184,0.1); padding: 4px; border-radius: 11px; border: 1px solid var(--divider-color, rgba(148,163,184,0.18)); }
+        .seg-btn { border: none; border-radius: 8px; padding: 8px 10px; background: transparent; color: var(--secondary-text-color); font-family: inherit; font-size: 0.77rem; font-weight: 600; cursor: pointer; text-align: center; transition: all 0.15s ease; }
+        .seg-btn.active { background: var(--card-background-color, #1e293b); color: var(--primary-text-color); box-shadow: 0 2px 6px rgba(0,0,0,0.16); }
+        .seg-btn:disabled { opacity: 0.55; cursor: wait; }
+        .set-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .set-stat { padding: 8px 6px; border-radius: 10px; background: rgba(148,163,184,0.09); text-align: center; border: 1px solid var(--divider-color, rgba(148,163,184,0.14)); }
+        .set-stat .num { font-size: 0.96rem; font-weight: 800; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+        .set-stat .lbl { font-size: 0.66rem; color: var(--secondary-text-color); margin-top: 1px; text-transform: uppercase; letter-spacing: 0.04em; }
+        .set-stat.ok .num { color: #059669; }
+        .set-stat.warn .num { color: #d97706; }
+        .set-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .set-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--mj-btn-bd, rgba(148,163,184,0.28)); background: var(--mj-btn-bg, rgba(148,163,184,0.12)); color: var(--primary-text-color); font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; text-decoration: none; transition: transform 0.1s ease, background 0.15s ease; }
+        .set-btn:hover { background: rgba(148,163,184,0.22); }
+        .set-btn:active { transform: scale(0.97); }
+        .set-btn:disabled { opacity: 0.55; cursor: wait; }
+        .set-btn.primary { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: #059669; }
+        .set-btn.primary:hover { background: rgba(16,185,129,0.24); }
+        .set-kv { font-size: 0.76rem; color: var(--secondary-text-color); display: flex; flex-wrap: wrap; gap: 6px 16px; }
+        .set-kv strong { color: var(--primary-text-color); }
+        .set-status { font-size: 0.75rem; font-weight: 600; color: #059669; min-height: 16px; }
+        .set-status.err { color: #ef4444; }
         .panel-footer {
           text-align: center;
           margin: 8px 36px 0;
@@ -628,7 +655,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" src="/myjps_static/icon.png?v=2.7.0" alt="MyJPS" />
+          <img class="brand-logo" src="/myjps_static/icon.png?v=2.8.0" alt="MyJPS" />
           <div>
             <h1>MyJPS Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
@@ -637,6 +664,7 @@ class MyJPSPanel extends HTMLElement {
         <div class="right-bar">
           <div class="chips" id="chips"></div>
           <button class="chip" id="btnInfo" title="How calculations, modes &amp; bill parsing work">${this._icon("info", 14)}<span>Data &amp; Accuracy</span></button>
+          <button class="chip" id="btnSettings" title="Manage MyJPS calculation modes, bill re-parsing &amp; caches">${this._icon("settings", 14)}<span>Settings</span></button>
           <button class="chip" id="btnRefresh" title="Refresh all MyJPS sensors now">${this._icon("refresh", 14)}<span>Refresh</span></button>
           <div class="theme-wrap">
             <button class="chip" id="btnTheme" title="Switch theme">${this._icon("palette", 14)}<span id="activeThemeLabel">Theme</span></button>
@@ -671,6 +699,15 @@ class MyJPSPanel extends HTMLElement {
             <button class="alerts-close" id="infoClose">${this._icon("x", 13)}Close</button>
           </div>
           <div class="alerts-list" id="infoBody"></div>
+        </div>
+      </div>
+      <div class="alerts-backdrop" id="settingsBackdrop" hidden>
+        <div class="alerts-modal settings-modal" role="dialog" aria-label="MyJPS Settings">
+          <div class="alerts-head">
+            <h2>${this._icon("settings", 16)}Settings &amp; Maintenance</h2>
+            <button class="alerts-close" id="settingsClose">${this._icon("x", 13)}Close</button>
+          </div>
+          <div class="alerts-list" id="settingsBody"></div>
         </div>
       </div>
     `;
@@ -813,6 +850,244 @@ class MyJPSPanel extends HTMLElement {
     }
     if (infoClose) {
       infoClose.addEventListener("click", () => this._toggleInfo(false));
+    }
+
+    const btnSettings = this.shadowRoot.getElementById("btnSettings");
+    const settingsBackdrop = this.shadowRoot.getElementById("settingsBackdrop");
+    const settingsClose = this.shadowRoot.getElementById("settingsClose");
+    if (btnSettings) {
+      btnSettings.addEventListener("click", () => this._toggleSettings(true));
+    }
+    if (settingsBackdrop) {
+      settingsBackdrop.addEventListener("click", (e) => {
+        if (e.target === settingsBackdrop) this._toggleSettings(false);
+      });
+    }
+    if (settingsClose) {
+      settingsClose.addEventListener("click", () => this._toggleSettings(false));
+    }
+  }
+
+  async _toggleSettings(open) {
+    const backdrop = this.shadowRoot.getElementById("settingsBackdrop");
+    const body = this.shadowRoot.getElementById("settingsBody");
+    if (!backdrop || !body) return;
+    if (!open) {
+      backdrop.hidden = true;
+      return;
+    }
+    backdrop.hidden = false;
+    this._renderSettingsBody("Loading current stats…");
+    // Refresh latest config + bill cache summary + backfill counts
+    this._solarConfigLoaded = false;
+    await this._loadSolarConfig();
+    let bfDaily = 0;
+    let bfMonthly = 0;
+    try {
+      const bfResp = await this._hass.callWS({
+        type: "call_service",
+        domain: "myjps",
+        service: "get_solar_backfill",
+        service_data: {},
+        return_response: true,
+      });
+      const bf = bfResp?.response || {};
+      bfDaily = Object.keys(bf.daily || {}).length;
+      bfMonthly = Object.keys(bf.monthly || {}).length;
+    } catch (_err) {
+      // Optional backfill service unavailable
+    }
+    this._backfillCounts = { daily: bfDaily, monthly: bfMonthly };
+    this._renderSettingsBody("");
+  }
+
+  _renderSettingsBody(statusMsg = "", isErr = false) {
+    const body = this.shadowRoot.getElementById("settingsBody");
+    if (!body) return;
+    const sc = this._solarConfig || {};
+    const mode = sc.monthly_calc_mode || "calendar_match";
+    const bs = sc.bill_cache_summary || { total: 0, actual: 0, estimated: 0, failed: 0 };
+    const bf = this._backfillCounts || { daily: 0, monthly: 0 };
+    const scanMin = sc.scan_interval || 60;
+    const outagesOn = sc.enable_outages !== false;
+    const solarEnt = sc.solar_energy_entity || "";
+
+    body.innerHTML = `
+      <div class="set-card">
+        <div class="set-head">
+          <div>
+            <h3 class="set-title">Monthly Chart Calculation Mode</h3>
+            <p class="set-desc">Applies instantly to all account cards and the Combined Solar chart, and saves to Home Assistant.</p>
+          </div>
+        </div>
+        <div class="seg-toggle">
+          <button type="button" class="seg-btn ${mode === "calendar_match" ? "active" : ""}" data-set-mode="calendar_match">Calendar Match</button>
+          <button type="button" class="seg-btn ${mode === "billed_months" ? "active" : ""}" data-set-mode="billed_months">Billed Months</button>
+        </div>
+      </div>
+
+      <div class="set-card">
+        <div class="set-head">
+          <div>
+            <h3 class="set-title">Bill PDF Parser &amp; Estimates</h3>
+            <p class="set-desc">Clears cached invoice metadata so MyJPS re-downloads and re-parses Actual vs. Estimated status and billing dates.</p>
+          </div>
+        </div>
+        <div class="set-stats">
+          <div class="set-stat"><div class="num">${bs.total}</div><div class="lbl">Cached</div></div>
+          <div class="set-stat ok"><div class="num">${bs.actual}</div><div class="lbl">Actual</div></div>
+          <div class="set-stat warn"><div class="num">${bs.estimated}</div><div class="lbl">Estimated</div></div>
+          <div class="set-stat"><div class="num">${bs.failed}</div><div class="lbl">Failed</div></div>
+        </div>
+        <div class="set-actions">
+          <button type="button" class="set-btn primary" id="btnReparseBills">${this._icon("refresh", 13)}Re-parse All Bills</button>
+        </div>
+      </div>
+
+      <div class="set-card">
+        <div class="set-head">
+          <div>
+            <h3 class="set-title">Solar Integration &amp; Backfill</h3>
+            <p class="set-desc">Manage the combined solar load sensor and one-time historical Deye Cloud backfill cache.</p>
+          </div>
+        </div>
+        <div class="set-kv">
+          <span>Sensor: <strong>${solarEnt ? this._esc(solarEnt) : "Not configured"}</strong></span>
+          <span>Backfill: <strong>${bf.daily} daily · ${bf.monthly} monthly</strong></span>
+        </div>
+        <div class="set-actions">
+          <button type="button" class="set-btn" id="btnReloadSolar">${this._icon("refresh", 13)}Reload Solar Cache</button>
+          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Run Backfill / Configure →</a>
+        </div>
+      </div>
+
+      <div class="set-card">
+        <div class="set-head">
+          <div>
+            <h3 class="set-title">Sync &amp; Diagnostics</h3>
+            <p class="set-desc">Trigger a full backend sensor poll or clear in-browser chart caches without affecting stored history.</p>
+          </div>
+        </div>
+        <div class="set-kv">
+          <span>Poll interval: <strong>${scanMin} min</strong></span>
+          <span>Outage feed: <strong>${outagesOn ? "Enabled" : "Disabled"}</strong></span>
+        </div>
+        <div class="set-actions">
+          <button type="button" class="set-btn" id="btnSetRefresh">${this._icon("refresh", 13)}Refresh All Sensors</button>
+          <button type="button" class="set-btn" id="btnClearChartCache">Clear Chart Cache</button>
+          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Open HA Integration →</a>
+        </div>
+      </div>
+
+      <div class="set-status ${isErr ? "err" : ""}" id="setStatus">${this._esc(statusMsg)}</div>
+    `;
+
+    const setStatus = (msg, err = false) => {
+      const el = this.shadowRoot.getElementById("setStatus");
+      if (el) {
+        el.textContent = msg;
+        el.className = `set-status ${err ? "err" : ""}`;
+      }
+    };
+
+    body.querySelectorAll("[data-set-mode]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const nextMode = btn.dataset.setMode;
+        if (!nextMode || nextMode === mode || !this._hass) return;
+        body.querySelectorAll("[data-set-mode]").forEach((b) => { b.disabled = true; });
+        setStatus("Saving monthly calculation mode…");
+        try {
+          await this._hass.callService("myjps", "set_monthly_mode", { mode: nextMode });
+          if (!this._solarConfig) this._solarConfig = {};
+          this._solarConfig.monthly_calc_mode = nextMode;
+          this._syncCards();
+          const combined = this.shadowRoot.getElementById("combinedCard");
+          if (combined && !combined.hidden && typeof combined._refreshData === "function") {
+            combined._lastFetchKey = "";
+            combined._refreshData();
+          }
+          this._renderSettingsBody(`Switched to ${nextMode === "calendar_match" ? "Calendar Match" : "Billed Months"}.`);
+        } catch (_err) {
+          body.querySelectorAll("[data-set-mode]").forEach((b) => { b.disabled = false; });
+          setStatus("Could not save mode. Check Home Assistant logs.", true);
+        }
+      });
+    });
+
+    const btnReparse = this.shadowRoot.getElementById("btnReparseBills");
+    if (btnReparse) {
+      btnReparse.addEventListener("click", async () => {
+        btnReparse.disabled = true;
+        setStatus("Clearing bill cache and starting re-parse (up to 3 PDFs per poll)…");
+        try {
+          await this._hass.callService("myjps", "reparse_bills", {});
+          this._solarConfigLoaded = false;
+          await this._loadSolarConfig();
+          this._renderSettingsBody("Bill metadata cleared and re-parse started.");
+        } catch (_err) {
+          btnReparse.disabled = false;
+          setStatus("Failed to trigger bill re-parse.", true);
+        }
+      });
+    }
+
+    const btnReloadSolar = this.shadowRoot.getElementById("btnReloadSolar");
+    if (btnReloadSolar) {
+      btnReloadSolar.addEventListener("click", async () => {
+        btnReloadSolar.disabled = true;
+        setStatus("Reloading solar backfill & chart cache…");
+        try {
+          const combined = this.shadowRoot.getElementById("combinedCard");
+          if (combined) {
+            combined._backfillLoaded = false;
+            combined._dailyYearCache = {};
+            combined._lastFetchKey = "";
+            if (!combined.hidden && typeof combined._refreshData === "function") {
+              await combined._refreshData();
+            }
+          }
+          this._renderSettingsBody("Solar cache reloaded.");
+        } catch (_err) {
+          btnReloadSolar.disabled = false;
+          setStatus("Could not reload solar cache.", true);
+        }
+      });
+    }
+
+    const btnSetRefresh = this.shadowRoot.getElementById("btnSetRefresh");
+    if (btnSetRefresh) {
+      btnSetRefresh.addEventListener("click", async () => {
+        btnSetRefresh.disabled = true;
+        setStatus("Refreshing all MyJPS sensors…");
+        try {
+          await this._hass.callService("myjps", "refresh", {});
+          this._solarConfigLoaded = false;
+          await this._loadSolarConfig();
+          this._renderSettingsBody("All MyJPS sensors refreshed.");
+        } catch (_err) {
+          btnSetRefresh.disabled = false;
+          setStatus("Refresh failed.", true);
+        }
+      });
+    }
+
+    const btnClearCache = this.shadowRoot.getElementById("btnClearChartCache");
+    if (btnClearCache) {
+      btnClearCache.addEventListener("click", () => {
+        const combined = this.shadowRoot.getElementById("combinedCard");
+        if (combined) {
+          combined._dailyYearCache = {};
+          combined._backfillLoaded = false;
+          combined._lastFetchKey = "";
+          if (!combined.hidden && typeof combined._refreshData === "function") {
+            combined._refreshData();
+          }
+        }
+        for (const card of this._cards.values()) {
+          if (typeof card._refreshLiveChart === "function") card._refreshLiveChart();
+        }
+        setStatus("In-browser chart cache cleared and reloaded.");
+      });
     }
   }
 

@@ -246,6 +246,43 @@ class MyJPSBillParserCache:
             self._data = loaded if isinstance(loaded, dict) else {}
         return self._data
 
+    async def async_clear(self, account_number: str | None = None) -> int:
+        """Clear cached bill metadata (all accounts or a single account)."""
+        cache = await self.async_load()
+        removed = 0
+        if account_number:
+            removed = len(cache.pop(account_number, {}))
+        else:
+            removed = sum(len(v) for v in cache.values() if isinstance(v, dict))
+            cache.clear()
+        await self._store.async_save(cache)
+        return removed
+
+    def get_summary(self) -> dict[str, int]:
+        """Return counts of cached parsed bills by status/reading type."""
+        data = self._data or {}
+        total = actual = estimated = failed = 0
+        for acct_map in data.values():
+            if not isinstance(acct_map, dict):
+                continue
+            for entry in acct_map.values():
+                if not isinstance(entry, dict):
+                    continue
+                total += 1
+                status = entry.get("parse_status")
+                if status == "failed":
+                    failed += 1
+                elif entry.get("reading_type") == "Estimated":
+                    estimated += 1
+                elif entry.get("reading_type") == "Actual":
+                    actual += 1
+        return {
+            "total": total,
+            "actual": actual,
+            "estimated": estimated,
+            "failed": failed,
+        }
+
     def _bill_key(self, bill: dict[str, Any]) -> str:
         raw = str(bill.get("billDate") or "").strip()
         return raw[:10] if raw else ""

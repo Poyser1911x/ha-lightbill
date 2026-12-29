@@ -100,6 +100,16 @@ class MyJPSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(minutes=minutes),
         )
 
+    async def async_reparse_bills(self, account_number: str | None = None) -> int:
+        """Clear cached PDF bill metadata and trigger a fresh sync."""
+        removed = await self._bill_parser.async_clear(account_number)
+        await self.async_request_refresh()
+        return removed
+
+    def get_bill_cache_summary(self) -> dict[str, int]:
+        """Return parsed bill metadata cache counts."""
+        return self._bill_parser.get_summary()
+
     def _persist_tokens(self) -> None:
         """Persist rotated tokens back into the config entry."""
         updated = {

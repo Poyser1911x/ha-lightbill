@@ -25,8 +25,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import MyJPSClient
 from .const import (
     CONF_ACCESS_TOKEN,
+    CONF_ENABLE_OUTAGES,
     CONF_MONTHLY_CALC_MODE,
     CONF_REFRESH_TOKEN,
+    CONF_SCAN_INTERVAL,
     CONF_SHOW_COMBINED_CARD,
     CONF_SHOW_IN_SIDEBAR,
     CONF_SOLAR_BATTERY_ENTITY,
@@ -34,7 +36,9 @@ from .const import (
     CONF_SOLAR_LOAD_ENTITY,
     CONF_TOKEN_EXPIRES_AT,
     CONF_USER_ID,
+    DEFAULT_SCAN_INTERVAL_MINUTES,
     DOMAIN,
+    MONTHLY_MODE_BILLED_MONTHS,
     MONTHLY_MODE_CALENDAR_MATCH,
     PLATFORMS,
 )
@@ -59,6 +63,20 @@ SERVICE_MARK_NOTIFICATION_READ = "mark_notification_read"
 SERVICE_REFRESH = "refresh"
 SERVICE_GET_SOLAR_CONFIG = "get_solar_config"
 SERVICE_GET_SOLAR_BACKFILL = "get_solar_backfill"
+SERVICE_REPARSE_BILLS = "reparse_bills"
+SERVICE_SET_MONTHLY_MODE = "set_monthly_mode"
+
+REPARSE_BILLS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("account_number"): str,
+    }
+)
+
+SET_MONTHLY_MODE_SCHEMA = vol.Schema(
+    {
+        vol.Required("mode"): vol.In([MONTHLY_MODE_CALENDAR_MATCH, MONTHLY_MODE_BILLED_MONTHS]),
+    }
+)
 
 GET_USAGE_SCHEMA = vol.Schema(
     {
@@ -268,10 +286,19 @@ def _async_register_services(hass: HomeAssistant) -> None:
         async def handle_get_solar_config(_call: ServiceCall) -> ServiceResponse:
             coordinators: dict[str, MyJPSCoordinator] = hass.data.get(DOMAIN, {})
             monthly_mode = MONTHLY_MODE_CALENDAR_MATCH
+            scan_interval = DEFAULT_SCAN_INTERVAL_MINUTES
+            enable_outages = True
+            bill_summary = {"total": 0, "actual": 0, "estimated": 0, "failed": 0}
             for coord in coordinators.values():
                 opts = coord.entry.options or {}
+                data = coord.entry.data or {}
                 if opts.get(CONF_MONTHLY_CALC_MODE):
                     monthly_mode = str(opts[CONF_MONTHLY_CALC_MODE])
+                scan_interval = int(opts.get(CONF_SCAN_INTERVAL, data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_MINUTES)))
+                enable_outages = bool(opts.get(CONF_ENABLE_OUTAGES, data.get(CONF_ENABLE_OUTAGES, True)))
+                s = coord.get_bill_cache_summary()
+                for k in bill_summary:
+                    bill_summary[k] += int(s.get(k, 0))
                 energy = opts.get(CONF_SOLAR_ENERGY_ENTITY) or ""
                 if energy:
                     return {
@@ -280,6 +307,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
                         "solar_battery_entity": opts.get(CONF_SOLAR_BATTERY_ENTITY) or "",
                         "solar_load_entity": opts.get(CONF_SOLAR_LOAD_ENTITY) or "",
                         "monthly_calc_mode": monthly_mode,
+                        "scan_interval": scan_interval,
+                        "enable_outages": enable_outages,
+                        "bill_cache_summary": bill_summary,
                     }
             return {
                 "show_combined_card": False,
@@ -287,6 +317,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 "solar_battery_entity": "",
                 "solar_load_entity": "",
                 "monthly_calc_mode": monthly_mode,
+                "scan_interval": scan_interval,
+                "enable_outages": enable_outages,
+                "bill_cache_summary": bill_summary,
             }
 
         hass.services.async_register(
@@ -306,6 +339,41 @@ def _async_register_services(hass: HomeAssistant) -> None:
             SERVICE_GET_SOLAR_BACKFILL,
             handle_get_solar_backfill,
             supports_response=SupportsResponse.ONLY,
+        )
+
+    if not hass.services.has_service(DOMAIN, SERVICE_REPARSE_BILLS):
+
+        async def handle_reparse_bills(call: ServiceCall) -> None:
+            account_number: str | None = call.data.get("account_number")
+            coordinators: dict[str, MyJPSCoordinator] = hass.data.get(DOMAIN, {})
+            if not coordinators:
+                raise HomeAssistantError("MyJPS integration is not loaded.")
+            for coord in list(coordinators.values()):
+                await coord.async_reparse_bills(account_number)
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_REPARSE_BILLS,
+            handle_reparse_bills,
+            schema=REPARSE_BILLS_SCHEMA,
+        )
+
+    if not hass.services.has_service(DOMAIN, SERVICE_SET_MONTHLY_MODE):
+
+        async def handle_set_monthly_mode(call: ServiceCall) -> None:
+            mode: str = call.data["mode"]
+            coordinators: dict[str, MyJPSCoordinator] = hass.data.get(DOMAIN, {})
+            if not coordinators:
+                raise HomeAssistantError("MyJPS integration is not loaded.")
+            for coord in list(coordinators.values()):
+                updated_opts = {**(coord.entry.options or {}), CONF_MONTHLY_CALC_MODE: mode}
+                hass.config_entries.async_update_entry(coord.entry, options=updated_opts)
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_SET_MONTHLY_MODE,
+            handle_set_monthly_mode,
+            schema=SET_MONTHLY_MODE_SCHEMA,
         )
 
 
