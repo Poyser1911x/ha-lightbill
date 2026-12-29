@@ -174,6 +174,10 @@ class MyJPSPanel extends HTMLElement {
     this._cards = new Map();
     this._solarConfig = null;
     this._solarConfigLoaded = false;
+    this._solarConfigLoading = false;
+    this._retryTimer = null;
+    this._retryAttempts = 0;
+    this._autoRefreshedOnce = false;
     this._initialized = false;
     this._lastChipsHtml = "";
     this._alertsOpen = false;
@@ -243,6 +247,47 @@ class MyJPSPanel extends HTMLElement {
         outageMap.isDark = lum < 128;
       }
     }
+  }
+
+  disconnectedCallback() {
+    if (this._retryTimer) {
+      clearTimeout(this._retryTimer);
+      this._retryTimer = null;
+    }
+  }
+
+  _scheduleStartupRetry() {
+    if (this._retryTimer || this._retryAttempts >= 12) return;
+    this._retryTimer = setTimeout(async () => {
+      this._retryTimer = null;
+      this._retryAttempts += 1;
+      // After 2 failed checks (~5s), trigger one automatic backend refresh
+      if (this._retryAttempts === 2 && !this._autoRefreshedOnce && this._hass?.callService) {
+        this._autoRefreshedOnce = true;
+        try {
+          await this._hass.callService("myjps", "refresh", {});
+        } catch (_err) {
+          // Integration may still be finishing startup; keep retrying
+        }
+      }
+      this._updateSummary();
+      this._syncCards();
+    }, 2500);
+  }
+
+  _clearStartupRetry() {
+    if (this._retryTimer) {
+      clearTimeout(this._retryTimer);
+      this._retryTimer = null;
+    }
+    this._retryAttempts = 0;
+  }
+
+  _isValidNumberState(ent) {
+    if (!ent) return false;
+    const raw = String(ent.state ?? "").trim().toLowerCase();
+    if (!raw || raw === "unknown" || raw === "unavailable") return false;
+    return Number.isFinite(Number(raw));
   }
 
   set hass(hass) {
@@ -573,7 +618,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" src="/myjps_static/icon.png?v=2.6.4" alt="MyJPS" />
+          <img class="brand-logo" src="/myjps_static/icon.png?v=2.6.6" alt="MyJPS" />
           <div>
             <h1>MyJPS Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
@@ -849,14 +894,17 @@ class MyJPSPanel extends HTMLElement {
     const unread = states["sensor.jps_notifications_unread_notifications"];
 
     const parts = [];
-    if (outages && outages.state !== "unknown") {
-      const cnt = Number(outages.state || 0);
+    if (this._isValidNumberState(outages)) {
+      const cnt = Number(outages.state);
+      const affText = this._isValidNumberState(affected)
+        ? ` (${Number(affected.state).toLocaleString()} affected)`
+        : "";
       parts.push(
-        `<button class="chip ${cnt > 0 ? "warn" : "ok"}" id="btnOutages" title="View outage history">${this._icon(cnt > 0 ? "alertTriangle" : "shieldCheck", 14)}Grid Outages: <strong>${cnt}</strong>${affected && affected.state !== "unknown" ? ` (${Number(affected.state).toLocaleString()} affected)` : ""}</button>`
+        `<button class="chip ${cnt > 0 ? "warn" : "ok"}" id="btnOutages" title="View outage history">${this._icon(cnt > 0 ? "alertTriangle" : "shieldCheck", 14)}Grid Outages: <strong>${cnt}</strong>${affText}</button>`
       );
     }
-    if (unread && unread.state !== "unknown") {
-      const u = Number(unread.state || 0);
+    if (this._isValidNumberState(unread)) {
+      const u = Number(unread.state);
       parts.push(
         `<button class="chip ${u > 0 ? "warn" : ""}" id="btnAlerts" title="View notifications">${this._icon("bell", 14)}Unread Alerts: <strong>${u}</strong></button>`
       );
@@ -890,9 +938,21 @@ class MyJPSPanel extends HTMLElement {
     const accounts = this._discoverAccounts();
 
     if (!accounts.length) {
-      grid.innerHTML = `<div class="empty">No MyJPS accounts found yet. Make sure the integration is configured under <strong>Settings → Devices &amp; Services</strong>.</div>`;
+      // Clear cached card references so elements are cleanly recreated & attached
+      // once hass.states finishes loading after a Home Assistant restart.
+      this._cards.clear();
+      const stillRetrying = this._retryAttempts < 12;
+      grid.innerHTML = stillRetrying
+        ? `<div class="empty">Waiting for MyJPS sensors to finish loading…</div>`
+        : `<div class="empty">No MyJPS accounts found yet. Make sure the integration is configured under <strong>Settings → Devices &amp; Services</strong>.</div>`;
+      const combined = this.shadowRoot.getElementById("combinedCard");
+      if (combined) combined.hidden = true;
+      if (stillRetrying) this._scheduleStartupRetry();
       return;
     }
+
+    this._clearStartupRetry();
+    this._autoRefreshedOnce = false;
 
     const activeKeys = new Set(accounts.map((a) => a.prefix));
     for (const [k, el] of this._cards.entries()) {
@@ -936,6 +996,8 @@ class MyJPSPanel extends HTMLElement {
         });
         this._cards.set(acct.prefix, card);
         grid.appendChild(card);
+      } else if (!grid.contains(card)) {
+        grid.appendChild(card);
       }
       card.hass = this._hass;
     }
@@ -953,7 +1015,8 @@ class MyJPSPanel extends HTMLElement {
   }
 
   async _loadSolarConfig() {
-    if (!this._hass?.callWS) return;
+    if (!this._hass?.callWS || this._solarConfigLoading) return;
+    this._solarConfigLoading = true;
     this._solarConfigLoaded = true;
     try {
       const resp = await this._hass.callWS({
@@ -964,9 +1027,12 @@ class MyJPSPanel extends HTMLElement {
         return_response: true,
       });
       this._solarConfig = resp?.response || null;
-      this._updateAccounts();
+      this._syncCards();
     } catch (_err) {
-      // Service not available (older backend or standalone demo).
+      // Allow retry later if HA was still finishing startup when first called.
+      this._solarConfigLoaded = false;
+    } finally {
+      this._solarConfigLoading = false;
     }
   }
 }
