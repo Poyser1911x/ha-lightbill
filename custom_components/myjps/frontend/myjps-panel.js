@@ -1,14 +1,14 @@
 /**
- * Built-in MyJPS Sidebar Panel for Home Assistant (v2.8.3)
+ * Built-in MyJPS Sidebar Panel for Home Assistant (v2.8.4)
  *
  * Automatically discovers every MyJPS account from `hass.states` and renders
  * a responsive dashboard grid of <myjps-card> components with the official
  * JPS default theme plus curated color schemes in a hover-friendly `>` menu.
  */
 
-import "./myjps-card.js?v=2.8.3";
-import "./myjps-combined-card.js?v=2.8.3";
-import "./myjps-outage-map.js?v=2.8.3";
+import "./myjps-card.js?v=2.8.4";
+import "./myjps-combined-card.js?v=2.8.4";
+import "./myjps-outage-map.js?v=2.8.4";
 
 const THEME_GROUPS = [
   {
@@ -656,7 +656,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" src="/myjps_static/icon.png?v=2.8.3" alt="MyJPS" />
+          <img class="brand-logo" src="/myjps_static/icon.png?v=2.8.4" alt="MyJPS" />
           <div>
             <h1>MyJPS Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
@@ -884,19 +884,21 @@ class MyJPSPanel extends HTMLElement {
     await this._loadSolarConfig();
     let bfDaily = 0;
     let bfMonthly = 0;
-    try {
-      const bfResp = await this._hass.callWS({
-        type: "call_service",
-        domain: "myjps",
-        service: "get_solar_backfill",
-        service_data: {},
-        return_response: true,
-      });
-      const bf = bfResp?.response || {};
-      bfDaily = Object.keys(bf.daily || {}).length;
-      bfMonthly = Object.keys(bf.monthly || {}).length;
-    } catch (_err) {
-      // Optional backfill service unavailable
+    if (this._solarConfig?.solar_energy_entity) {
+      try {
+        const bfResp = await this._hass.callWS({
+          type: "call_service",
+          domain: "myjps",
+          service: "get_solar_backfill",
+          service_data: {},
+          return_response: true,
+        });
+        const bf = bfResp?.response || {};
+        bfDaily = Object.keys(bf.daily || {}).length;
+        bfMonthly = Object.keys(bf.monthly || {}).length;
+      } catch (_err) {
+        // Optional backfill service unavailable
+      }
     }
     this._backfillCounts = { daily: bfDaily, monthly: bfMonthly };
     this._renderSettingsBody("");
@@ -913,9 +915,40 @@ class MyJPSPanel extends HTMLElement {
     const outagesOn = sc.enable_outages !== false;
     const solarEnt = sc.solar_energy_entity || "";
 
-    const solarFriendly = solarEnt
+    const hasSolar = Boolean(solarEnt);
+    const solarFriendly = hasSolar
       ? this._hass?.states?.[solarEnt]?.attributes?.friendly_name || solarEnt
-      : "Not connected";
+      : "";
+    const solarCardHtml = hasSolar
+      ? `
+      <div class="set-card">
+        <div class="set-head">
+          <div>
+            <h3 class="set-title">Solar Data &amp; Past History</h3>
+            <p class="set-desc">Combined solar tracking pulls from your Home Assistant energy sensor plus any past history you imported.</p>
+          </div>
+        </div>
+        <div class="set-kv">
+          <span>Solar sensor: <strong>${this._esc(solarFriendly)}</strong></span>
+          <span>Saved history: <strong>${bf.daily} days · ${bf.monthly} months</strong></span>
+        </div>
+        <div class="set-actions">
+          <button type="button" class="set-btn" id="btnReloadSolar">${this._icon("refresh", 13)}Reload Solar Data</button>
+          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Import Past Solar Data →</a>
+        </div>
+      </div>`
+      : `
+      <div class="set-card">
+        <div class="set-head">
+          <div>
+            <h3 class="set-title">Solar Integration (Optional)</h3>
+            <p class="set-desc">Have a solar inverter in Home Assistant? Connect it to view combined grid + solar usage and estimated savings.</p>
+          </div>
+        </div>
+        <div class="set-actions">
+          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Set Up Solar →</a>
+        </div>
+      </div>`;
 
     body.innerHTML = `
       <div class="set-card">
@@ -928,7 +961,7 @@ class MyJPSPanel extends HTMLElement {
         <div class="seg-toggle">
           <button type="button" class="seg-btn ${mode === "calendar_match" ? "active" : ""}" data-set-mode="calendar_match">
             <span>Calendar Match</span>
-            <span class="seg-sub">Matches solar dates (1st–31st)</span>
+            <span class="seg-sub">${hasSolar ? "Matches solar dates (1st–31st)" : "Real daily reads (1st–31st)"}</span>
           </button>
           <button type="button" class="seg-btn ${mode === "billed_months" ? "active" : ""}" data-set-mode="billed_months">
             <span>Billed Months</span>
@@ -955,22 +988,7 @@ class MyJPSPanel extends HTMLElement {
         </div>
       </div>
 
-      <div class="set-card">
-        <div class="set-head">
-          <div>
-            <h3 class="set-title">Solar Data &amp; Past History</h3>
-            <p class="set-desc">Combined solar tracking pulls from your Home Assistant energy sensor plus any past history you imported.</p>
-          </div>
-        </div>
-        <div class="set-kv">
-          <span>Solar sensor: <strong>${this._esc(solarFriendly)}</strong></span>
-          <span>Saved history: <strong>${bf.daily} days · ${bf.monthly} months</strong></span>
-        </div>
-        <div class="set-actions">
-          <button type="button" class="set-btn" id="btnReloadSolar">${this._icon("refresh", 13)}Reload Solar Data</button>
-          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Import Past Solar Data →</a>
-        </div>
-      </div>
+      ${solarCardHtml}
 
       <div class="set-card">
         <div class="set-head">
@@ -1113,12 +1131,13 @@ class MyJPSPanel extends HTMLElement {
     }
     const mode = this._solarConfig?.monthly_calc_mode || "calendar_match";
     const isCalendar = mode !== "billed_months";
+    const hasSolar = Boolean(this._solarConfig?.solar_energy_entity);
     body.innerHTML = `
       <div class="info-section">
         <h3>How Your Monthly Chart Works <span class="info-mode-pill">${isCalendar ? "Calendar Match" : "Billed Months"}</span></h3>
         <p>You can switch modes anytime in <strong>Settings</strong> — whichever fits you best:</p>
         <ul>
-          <li><strong>Calendar Match (Recommended for Solar):</strong> Counts real daily JPS meter readings from the <strong>1st to the end of each month</strong>, so JPS lines up with your Solar dates. If a month is missing daily readings, it automatically uses that month's JPS bill instead.</li>
+          <li><strong>Calendar Match (${hasSolar ? "Recommended for Solar" : "Recommended"}):</strong> Counts real daily JPS meter readings from the <strong>1st to the end of each month</strong>${hasSolar ? ", so JPS lines up with your Solar dates" : ""}. If a month is missing daily readings, it automatically uses that month's JPS bill instead.</li>
           <li><strong>Billed Months:</strong> Shows the exact total printed on each JPS bill, placed in the month where most of those days actually happened (for example, a bill covering <em>Nov 3 – Dec 4</em> appears under <strong>Nov</strong>).</li>
         </ul>
       </div>
@@ -1141,12 +1160,12 @@ class MyJPSPanel extends HTMLElement {
         </ul>
       </div>
       <div class="info-section">
-        <h3>Cost &amp; Solar Savings</h3>
+        <h3>${hasSolar ? "Cost &amp; Solar Savings" : "How Cost Estimates Work"}</h3>
         <p>Dollar amounts are estimated using your latest bill's average cost per kWh. Because JPS charges a lower rate for the first 100 kWh (plus a fixed Customer Charge and monthly Fuel/IPP fees), your early-month total may look slightly different from the flat estimate until you pass 100 kWh.</p>
       </div>
       <div class="info-section">
-        <h3>Your Privacy &amp; Solar History</h3>
-        <p>Only non-personal bill details (Actual/Estimated status, billing dates, and kWh rates) are saved locally in Home Assistant — never your name, address, or invoice number. If you use solar, past Deye Cloud history is imported once and your login details are discarded immediately.</p>
+        <h3>${hasSolar ? "Your Privacy &amp; Solar History" : "Your Privacy"}</h3>
+        <p>Only non-personal bill details (Actual/Estimated status, billing dates, and kWh rates) are saved locally in Home Assistant — never your name, address, or invoice number.${hasSolar ? " Past Deye Cloud history is imported once and your login details are discarded immediately." : " Have solar? You can optionally connect an inverter sensor anytime in HA integration settings."}</p>
       </div>
     `;
     backdrop.hidden = false;
