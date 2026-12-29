@@ -27,6 +27,7 @@ class MyJPSCombinedCard extends HTMLElement {
     this._loading = false;
     this._lastFetchKey = "";
     this._series = null; // { buckets, perAccount: [[...]], solar: [...], perAccountMeta: [[...]] }
+    this._solarTodayDelta = null;
     this._dailyYearCache = {}; // { "acct|YYYY": { sums, dayCounts } }
     this._backfill = null; // { daily: { "YYYY-MM-DD": kwh }, monthly: { "YYYY-MM": kwh } }
     this._backfillLoaded = false;
@@ -270,6 +271,16 @@ class MyJPSCombinedCard extends HTMLElement {
     });
   }
 
+  _isCumulativeSolarSensor(entityId) {
+    if (!entityId) return false;
+    const lower = String(entityId).toLowerCase();
+    if (lower.includes("cumulative") || lower.includes("total")) return true;
+    const ent = this._hass?.states?.[entityId];
+    if (!ent) return false;
+    if (lower.includes("daily") || lower.includes("today")) return false;
+    return ent.attributes?.state_class === "total";
+  }
+
   _entityStateNum(entityId) {
     if (!entityId || !this._hass?.states?.[entityId]) return 0;
     const v = Number(this._hass.states[entityId].state);
@@ -336,7 +347,10 @@ class MyJPSCombinedCard extends HTMLElement {
 
     const blendedRate = rateKwhSum > 0 ? rateAmtSum / rateKwhSum : 0;
     const sc = this._solarConfig || {};
-    const solarToday = this._entityStateNum(sc.solar_energy_entity);
+    const isCum = this._isCumulativeSolarSensor(sc.solar_energy_entity);
+    const solarToday = isCum
+      ? Number(this._solarTodayDelta ?? 0)
+      : this._entityStateNum(sc.solar_energy_entity);
     const battSoc = sc.solar_battery_entity ? this._entityStateNum(sc.solar_battery_entity) : null;
     let loadKw = null;
     if (sc.solar_load_entity && states[sc.solar_load_entity]) {
@@ -455,15 +469,18 @@ class MyJPSCombinedCard extends HTMLElement {
       }
     }
 
-    // Always keep today's bar live using the current sensor state so we don't
-    // have to wait for the top-of-the-hour recorder statistics flush (0 API cost).
+    // For daily resetting sensors (e.g. Daily Consumption Today), overlay live state
+    // so today's bar updates immediately. For cumulative lifetime sensors (e.g.
+    // CumulativeConsumption), always use the recorder's daily `change` delta instead.
     const todayIso = this._todayIso();
-    if (entityId && this._hass?.states?.[entityId]) {
+    const isCumSensor = this._isCumulativeSolarSensor(entityId);
+    if (!isCumSensor && entityId && this._hass?.states?.[entityId]) {
       const liveToday = Number(this._hass.states[entityId].state);
       if (Number.isFinite(liveToday) && liveToday > (unifiedDaily[todayIso] || 0)) {
         unifiedDaily[todayIso] = liveToday;
       }
     }
+    this._solarTodayDelta = unifiedDaily[todayIso] || 0;
 
     if (this._interval === "Daily") {
       return unifiedDaily;
