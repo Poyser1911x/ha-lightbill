@@ -81,6 +81,18 @@ def usage_month_for_bill(
     return None
 
 
+def _set_period(out: dict[str, Any], p_start: str | None, p_end: str | None) -> None:
+    """Attach validated ISO period start/end and day span onto a parsed bill dict."""
+    if not (p_start and p_end):
+        return
+    out["period_start"] = p_start
+    out["period_end"] = p_end
+    try:
+        out["period_days"] = (date.fromisoformat(p_end) - date.fromisoformat(p_start)).days
+    except ValueError:
+        pass
+
+
 def parse_jps_bill_text(text: str) -> dict[str, Any]:
     """Extract non-personal billing & rate metadata from JPS invoice PDF text.
 
@@ -96,19 +108,9 @@ def parse_jps_bill_text(text: str) -> dict[str, Any]:
         re.IGNORECASE,
     )
     if m_row:
-        p_start = _parse_jps_date(m_row.group(1))
-        p_end = _parse_jps_date(m_row.group(2))
+        _set_period(out, _parse_jps_date(m_row.group(1)), _parse_jps_date(m_row.group(2)))
         rt_raw = m_row.group(3).lower()
         d_read = _parse_jps_date(m_row.group(4))
-        if p_start and p_end:
-            out["period_start"] = p_start
-            out["period_end"] = p_end
-            try:
-                out["period_days"] = (
-                    date.fromisoformat(p_end) - date.fromisoformat(p_start)
-                ).days
-            except ValueError:
-                pass
         out["reading_type"] = "Estimated" if rt_raw.startswith("est") else "Actual"
         if d_read:
             out["date_read"] = d_read
@@ -143,17 +145,7 @@ def parse_jps_bill_text(text: str) -> dict[str, Any]:
             re.IGNORECASE,
         )
         if m_period:
-            p_start = _parse_jps_date(m_period.group(1))
-            p_end = _parse_jps_date(m_period.group(2))
-            if p_start and p_end:
-                out["period_start"] = p_start
-                out["period_end"] = p_end
-                try:
-                    out["period_days"] = (
-                        date.fromisoformat(p_end) - date.fromisoformat(p_start)
-                    ).days
-                except ValueError:
-                    pass
+            _set_period(out, _parse_jps_date(m_period.group(1)), _parse_jps_date(m_period.group(2)))
 
     m_days = re.search(r"\((\d{1,3})\s*Days?\)", normalized, re.IGNORECASE)
     if m_days:
