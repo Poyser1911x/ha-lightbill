@@ -7,7 +7,7 @@ the user explicitly triggers the backfill action from Configure or services.
 from __future__ import annotations
 
 import calendar
-from datetime import date
+from datetime import date, datetime, timezone
 import hashlib
 import logging
 from typing import Any
@@ -21,6 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
 STORAGE_KEY = "myjps_solar_backfill"
+SYNC_CONFIG_KEY = "myjps_deye_sync"
 
 
 class DeyeBackfillError(Exception):
@@ -97,6 +98,87 @@ async def async_merge_and_save_backfill(
     return payload
 
 
+async def async_load_deye_sync_config(hass: HomeAssistant) -> dict[str, Any]:
+    """Load optional nightly Deye sync config (never contains plaintext password)."""
+    store = Store[dict[str, Any]](hass, STORAGE_VERSION, SYNC_CONFIG_KEY)
+    data = await store.async_load()
+    return dict(data) if isinstance(data, dict) else {}
+
+
+async def async_save_deye_sync_config(
+    hass: HomeAssistant, config: dict[str, Any]
+) -> dict[str, Any]:
+    """Persist optional nightly Deye sync config (expects password_sha256, never plaintext)."""
+    store = Store[dict[str, Any]](hass, STORAGE_VERSION, SYNC_CONFIG_KEY)
+    safe = {k: v for k, v in config.items() if k != "password"}
+    await store.async_save(safe)
+    return safe
+
+
+async def async_clear_deye_sync_config(hass: HomeAssistant) -> None:
+    """Remove saved nightly Deye sync credentials from HA storage."""
+    store = Store[dict[str, Any]](hass, STORAGE_VERSION, SYNC_CONFIG_KEY)
+    await store.async_save({})
+
+
+def get_deye_sync_public_status(cfg: dict[str, Any] | None) -> dict[str, Any]:
+    """Return non-secret status fields safe to expose to the dashboard UI."""
+    c = cfg or {}
+    enabled = bool(c.get("enabled") and c.get("app_id") and c.get("app_secret") and c.get("email") and c.get("password_sha256"))
+    return {
+        "enabled": enabled,
+        "last_sync_at": c.get("last_sync_at"),
+        "last_sync_status": c.get("last_sync_status"),
+    }
+
+
+async def async_run_nightly_deye_sync(
+    hass: HomeAssistant,
+    session: aiohttp.ClientSession,
+) -> dict[str, Any]:
+    """Sync previous & current month from Deye Cloud if nightly auto-sync is enabled."""
+    cfg = await async_load_deye_sync_config(hass)
+    if not get_deye_sync_public_status(cfg)["enabled"]:
+        return {"ran": False, "reason": "disabled"}
+
+    today = date.today()
+    prev_yr, prev_mo = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
+    start_m = f"{prev_yr:04d}-{prev_mo:02d}"
+    end_m = f"{today.year:04d}-{today.month:02d}"
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    try:
+        fetched = await async_fetch_deye_history(
+            session,
+            base_url=cfg.get("base_url", "https://eu1-developer.deyecloud.com/v1.0"),
+            app_id=cfg["app_id"],
+            app_secret=cfg["app_secret"],
+            email=cfg["email"],
+            password=None,
+            password_sha256=cfg["password_sha256"],
+            station_id=cfg.get("station_id"),
+            start_month=start_m,
+            end_month=end_m,
+        )
+        await async_merge_and_save_backfill(
+            hass, fetched.get("daily") or {}, fetched.get("monthly") or {}
+        )
+        cfg["last_sync_at"] = now_iso
+        cfg["last_sync_status"] = f"ok ({len(fetched.get('daily') or {})} days)"
+        await async_save_deye_sync_config(hass, cfg)
+        return {
+            "ran": True,
+            "daily_count": len(fetched.get("daily") or {}),
+            "monthly_count": len(fetched.get("monthly") or {}),
+        }
+    except Exception as exc:  # pylint: disable=broad-except
+        _LOGGER.warning("Nightly Deye sync failed: %s", exc)
+        cfg["last_sync_at"] = now_iso
+        cfg["last_sync_status"] = f"error: {exc}"
+        await async_save_deye_sync_config(hass, cfg)
+        raise
+
+
 async def async_fetch_deye_history(
     session: aiohttp.ClientSession,
     *,
@@ -104,14 +186,19 @@ async def async_fetch_deye_history(
     app_id: str,
     app_secret: str,
     email: str,
-    password: str,
+    password: str | None = None,
+    password_sha256: str | None = None,
     station_id: str | None,
     start_month: str,
     end_month: str,
 ) -> dict[str, dict[str, float]]:
     """Fetch daily and monthly solar generation (kWh) from Deye Cloud OpenAPI."""
     root = _normalize_base_url(base_url)
-    pw_sha256 = hashlib.sha256(password.encode("utf-8")).hexdigest()
+    pw_sha256 = (
+        password_sha256
+        if password_sha256
+        else hashlib.sha256((password or "").encode("utf-8")).hexdigest()
+    )
 
     async with session.post(
         f"{root}/account/token",

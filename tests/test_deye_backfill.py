@@ -99,6 +99,51 @@ class TestDeyeHelpers(unittest.TestCase):
         finally:
             deye_backfill.Store = orig
 
+    def test_sync_config_never_stores_plaintext_password_and_public_status(self):
+        class _MemStore:
+            data = None
+
+            @classmethod
+            def __class_getitem__(cls, _item):
+                return cls
+
+            def __init__(self, *_a):
+                pass
+
+            async def async_load(self):
+                return _MemStore.data
+
+            async def async_save(self, payload):
+                _MemStore.data = payload
+
+        orig = deye_backfill.Store
+        deye_backfill.Store = _MemStore
+        try:
+            saved = asyncio.run(
+                deye_backfill.async_save_deye_sync_config(
+                    object(),
+                    {
+                        "enabled": True,
+                        "app_id": "id",
+                        "app_secret": "sec",
+                        "email": "user@example.com",
+                        "password": "plaintext-must-be-dropped",
+                        "password_sha256": "abc123hash",
+                    },
+                )
+            )
+            self.assertNotIn("password", saved)
+            pub = deye_backfill.get_deye_sync_public_status(saved)
+            self.assertTrue(pub["enabled"])
+            self.assertNotIn("app_secret", pub)
+            self.assertNotIn("password_sha256", pub)
+
+            asyncio.run(deye_backfill.async_clear_deye_sync_config(object()))
+            cleared = asyncio.run(deye_backfill.async_load_deye_sync_config(object()))
+            self.assertFalse(deye_backfill.get_deye_sync_public_status(cleared)["enabled"])
+        finally:
+            deye_backfill.Store = orig
+
 
 if __name__ == "__main__":
     unittest.main()

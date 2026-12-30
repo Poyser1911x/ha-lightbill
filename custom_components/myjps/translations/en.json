@@ -49,7 +49,7 @@
       },
       "backfill_solar": {
         "title": "Backfill Solar History (Deye Cloud)",
-        "description": "Runs once (~3–4 API calls) to save past daily & monthly solar kWh into Home Assistant storage. Your Deye password and App Secret are discarded immediately and never saved.",
+        "description": "Imports past daily & monthly solar kWh from Deye Cloud into Home Assistant storage. Credentials are discarded unless you enable optional nightly 12:15 AM auto-sync (only the password SHA-256 hash is saved).",
         "data": {
           "base_url": "Deye Cloud API Base URL",
           "email": "Deye Cloud Email",
@@ -58,7 +58,8 @@
           "app_secret": "Deye App Secret",
           "station_id": "Station ID (optional, auto-picks first if blank)",
           "start_month": "Start month (YYYY-MM)",
-          "end_month": "End month (YYYY-MM)"
+          "end_month": "End month (YYYY-MM)",
+          "save_for_nightly_sync": "Enable automatic nightly sync at 12:15 AM (~2 API calls/night)"
         }
       }
     },

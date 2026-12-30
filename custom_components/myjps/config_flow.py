@@ -26,6 +26,7 @@ from .deye_backfill import (
     DeyeBackfillError,
     async_fetch_deye_history,
     async_merge_and_save_backfill,
+    async_save_deye_sync_config,
 )
 from .const import (
     CONF_ACCESS_TOKEN,
@@ -260,6 +261,27 @@ class MyJPSOptionsFlow(config_entries.OptionsFlow):
                 await async_merge_and_save_backfill(
                     self.hass, fetched["daily"], fetched["monthly"]
                 )
+                if user_input.get("save_for_nightly_sync"):
+                    import hashlib as _hashlib
+
+                    pw_hash = _hashlib.sha256(
+                        user_input["password"].encode("utf-8")
+                    ).hexdigest()
+                    await async_save_deye_sync_config(
+                        self.hass,
+                        {
+                            "enabled": True,
+                            "base_url": user_input.get(
+                                "base_url", "https://eu1-developer.deyecloud.com/v1.0"
+                            ),
+                            "app_id": user_input["app_id"].strip(),
+                            "app_secret": user_input["app_secret"].strip(),
+                            "email": user_input["email"].strip(),
+                            "password_sha256": pw_hash,
+                            "station_id": (user_input.get("station_id") or "").strip(),
+                            "last_sync_status": f"ok ({len(fetched['daily'])} days)",
+                        },
+                    )
             except DeyeBackfillError as err:
                 _LOGGER.warning("Deye solar backfill failed: %s", err)
                 errors["base"] = "backfill_failed"
@@ -302,6 +324,7 @@ class MyJPSOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional("station_id", default=""): str,
                     vol.Required("start_month", default=default_start): str,
                     vol.Required("end_month", default=default_end): str,
+                    vol.Optional("save_for_nightly_sync", default=False): bool,
                 }
             ),
             errors=errors,

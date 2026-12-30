@@ -21,6 +21,7 @@ from homeassistant.const import EVENT_PANELS_UPDATED
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_change
 
 from .api import MyJPSClient
 from .const import (
@@ -43,7 +44,13 @@ from .const import (
     PLATFORMS,
 )
 from .coordinator import MyJPSCoordinator
-from .deye_backfill import async_load_backfill
+from .deye_backfill import (
+    async_clear_deye_sync_config,
+    async_load_backfill,
+    async_load_deye_sync_config,
+    async_run_nightly_deye_sync,
+    get_deye_sync_public_status,
+)
 
 _MANIFEST_PATH = Path(__file__).parent / "manifest.json"
 INTEGRATION_VERSION = json.loads(_MANIFEST_PATH.read_text(encoding="utf-8")).get("version", "0")
@@ -65,6 +72,8 @@ SERVICE_GET_SOLAR_CONFIG = "get_solar_config"
 SERVICE_GET_SOLAR_BACKFILL = "get_solar_backfill"
 SERVICE_REPARSE_BILLS = "reparse_bills"
 SERVICE_SET_MONTHLY_MODE = "set_monthly_mode"
+SERVICE_SYNC_DEYE_NOW = "sync_deye_now"
+SERVICE_DISABLE_DEYE_SYNC = "disable_deye_sync"
 
 REPARSE_BILLS_SCHEMA = vol.Schema(
     {
@@ -289,6 +298,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
             scan_interval = DEFAULT_SCAN_INTERVAL_MINUTES
             enable_outages = True
             bill_summary = {"total": 0, "actual": 0, "estimated": 0, "failed": 0}
+            deye_sync = get_deye_sync_public_status(await async_load_deye_sync_config(hass))
             for coord in coordinators.values():
                 opts = coord.entry.options or {}
                 data = coord.entry.data or {}
@@ -310,6 +320,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
                         "scan_interval": scan_interval,
                         "enable_outages": enable_outages,
                         "bill_cache_summary": bill_summary,
+                        "deye_sync": deye_sync,
                     }
             return {
                 "show_combined_card": False,
@@ -320,6 +331,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 "scan_interval": scan_interval,
                 "enable_outages": enable_outages,
                 "bill_cache_summary": bill_summary,
+                "deye_sync": deye_sync,
             }
 
         hass.services.async_register(
@@ -379,6 +391,33 @@ def _async_register_services(hass: HomeAssistant) -> None:
             schema=SET_MONTHLY_MODE_SCHEMA,
         )
 
+    if not hass.services.has_service(DOMAIN, SERVICE_SYNC_DEYE_NOW):
+
+        async def handle_sync_deye_now(_call: ServiceCall) -> ServiceResponse:
+            session = async_get_clientsession(hass)
+            try:
+                return await async_run_nightly_deye_sync(hass, session)
+            except Exception as err:
+                raise HomeAssistantError(f"Deye sync failed: {err}") from err
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_SYNC_DEYE_NOW,
+            handle_sync_deye_now,
+            supports_response=SupportsResponse.ONLY,
+        )
+
+    if not hass.services.has_service(DOMAIN, SERVICE_DISABLE_DEYE_SYNC):
+
+        async def handle_disable_deye_sync(_call: ServiceCall) -> None:
+            await async_clear_deye_sync_config(hass)
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_DISABLE_DEYE_SYNC,
+            handle_disable_deye_sync,
+        )
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up MyJPS from a config entry."""
@@ -403,6 +442,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+
+    # Schedule optional nightly Deye Cloud sync at 12:15 AM local HA time (only once globally).
+    if f"{DOMAIN}_nightly_deye_unsub" not in hass.data:
+        async def _run_nightly_sync(_now: Any) -> None:
+            try:
+                await async_run_nightly_deye_sync(hass, async_get_clientsession(hass))
+            except Exception:  # pylint: disable=broad-except
+                pass
+
+        hass.data[f"{DOMAIN}_nightly_deye_unsub"] = async_track_time_change(
+            hass, _run_nightly_sync, hour=0, minute=15, second=0
+        )
     return True
 
 
@@ -423,6 +474,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if domain_data is not None:
             domain_data.pop(entry.entry_id, None)
             if not domain_data:
+                unsub = hass.data.pop(f"{DOMAIN}_nightly_deye_unsub", None)
+                if callable(unsub):
+                    unsub()
                 for svc in (
                     SERVICE_GET_USAGE_HISTORY,
                     SERVICE_GET_METER_STATUS_DETAILS,
@@ -430,6 +484,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     SERVICE_REFRESH,
                     SERVICE_GET_SOLAR_CONFIG,
                     SERVICE_GET_SOLAR_BACKFILL,
+                    SERVICE_REPARSE_BILLS,
+                    SERVICE_SET_MONTHLY_MODE,
+                    SERVICE_SYNC_DEYE_NOW,
+                    SERVICE_DISABLE_DEYE_SYNC,
                 ):
                     if hass.services.has_service(DOMAIN, svc):
                         hass.services.async_remove(DOMAIN, svc)

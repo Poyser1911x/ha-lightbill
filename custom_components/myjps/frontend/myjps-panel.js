@@ -1,14 +1,14 @@
 /**
- * Built-in MyJPS Sidebar Panel for Home Assistant (v2.8.5)
+ * Built-in MyJPS Sidebar Panel for Home Assistant (v2.9.0)
  *
  * Automatically discovers every MyJPS account from `hass.states` and renders
  * a responsive dashboard grid of <myjps-card> components with the official
  * JPS default theme plus curated color schemes in a hover-friendly `>` menu.
  */
 
-import "./myjps-card.js?v=2.8.5";
-import "./myjps-combined-card.js?v=2.8.5";
-import "./myjps-outage-map.js?v=2.8.5";
+import "./myjps-card.js?v=2.9.0";
+import "./myjps-combined-card.js?v=2.9.0";
+import "./myjps-outage-map.js?v=2.9.0";
 
 const THEME_GROUPS = [
   {
@@ -656,7 +656,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" src="/myjps_static/icon.png?v=2.8.5" alt="MyJPS" />
+          <img class="brand-logo" src="/myjps_static/icon.png?v=2.9.0" alt="MyJPS" />
           <div>
             <h1>MyJPS Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
@@ -919,6 +919,11 @@ class MyJPSPanel extends HTMLElement {
     const solarFriendly = hasSolar
       ? this._hass?.states?.[solarEnt]?.attributes?.friendly_name || solarEnt
       : "";
+    const ds = sc.deye_sync || {};
+    const syncEnabled = Boolean(ds.enabled);
+    const syncStatusText = syncEnabled
+      ? `On · 12:15 AM${ds.last_sync_status ? ` (${this._esc(ds.last_sync_status)})` : ""}`
+      : "Off";
     const solarCardHtml = hasSolar
       ? `
       <div class="set-card">
@@ -931,10 +936,13 @@ class MyJPSPanel extends HTMLElement {
         <div class="set-kv">
           <span>Solar sensor: <strong>${this._esc(solarFriendly)}</strong></span>
           <span>Saved history: <strong>${bf.daily} days · ${bf.monthly} months</strong></span>
+          <span>Nightly auto-sync: <strong>${syncStatusText}</strong></span>
         </div>
         <div class="set-actions">
+          ${syncEnabled ? `<button type="button" class="set-btn primary" id="btnSyncDeyeNow">${this._icon("refresh", 13)}Sync Solar Now</button>` : ""}
           <button type="button" class="set-btn" id="btnReloadSolar">${this._icon("refresh", 13)}Reload Solar Data</button>
-          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Import Past Solar Data →</a>
+          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">${syncEnabled ? "Update Deye Sync →" : "Set Up Nightly Sync →"}</a>
+          ${syncEnabled ? `<button type="button" class="set-btn" id="btnDisableDeyeSync">Disable Auto-Sync</button>` : ""}
         </div>
       </div>`
       : `
@@ -1057,6 +1065,55 @@ class MyJPSPanel extends HTMLElement {
         } catch (_err) {
           btnReparse.disabled = false;
           setStatus("Failed to trigger bill re-parse.", true);
+        }
+      });
+    }
+
+    const btnSyncDeyeNow = this.shadowRoot.getElementById("btnSyncDeyeNow");
+    if (btnSyncDeyeNow) {
+      btnSyncDeyeNow.addEventListener("click", async () => {
+        btnSyncDeyeNow.disabled = true;
+        setStatus("Syncing latest solar totals from Deye Cloud…");
+        try {
+          const resp = await this._hass.callWS({
+            type: "call_service",
+            domain: "myjps",
+            service: "sync_deye_now",
+            service_data: {},
+            return_response: true,
+          });
+          const cnt = resp?.response?.daily_count ?? 0;
+          const combined = this.shadowRoot.getElementById("combinedCard");
+          if (combined) {
+            combined._backfillLoaded = false;
+            combined._lastFetchKey = "";
+            if (!combined.hidden && typeof combined._refreshData === "function") {
+              await combined._refreshData();
+            }
+          }
+          this._solarConfigLoaded = false;
+          await this._loadSolarConfig();
+          this._renderSettingsBody(`Synced ${cnt} days from Deye Cloud.`);
+        } catch (_err) {
+          btnSyncDeyeNow.disabled = false;
+          setStatus("Deye sync failed. Check Home Assistant logs.", true);
+        }
+      });
+    }
+
+    const btnDisableDeyeSync = this.shadowRoot.getElementById("btnDisableDeyeSync");
+    if (btnDisableDeyeSync) {
+      btnDisableDeyeSync.addEventListener("click", async () => {
+        btnDisableDeyeSync.disabled = true;
+        setStatus("Disabling nightly Deye auto-sync…");
+        try {
+          await this._hass.callService("myjps", "disable_deye_sync", {});
+          this._solarConfigLoaded = false;
+          await this._loadSolarConfig();
+          this._renderSettingsBody("Nightly auto-sync disabled and saved credentials cleared.");
+        } catch (_err) {
+          btnDisableDeyeSync.disabled = false;
+          setStatus("Could not disable auto-sync.", true);
         }
       });
     }
