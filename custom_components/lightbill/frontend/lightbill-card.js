@@ -1,9 +1,9 @@
 /**
- * MyJPS Dashboard Card for Home Assistant (v2.7.0)
+ * LightBill Dashboard Card for Home Assistant (v3.0.0)
  *
  * Self-contained Lovelace custom card (no build step required).
  * - Instant display for cached sensors, bills, monthly history & meter check timeline.
- * - Live on-demand fetch via `myjps.get_usage_history` (SupportsResponse.ONLY)
+ * - Live on-demand fetch via `lightbill.get_usage_history` (SupportsResponse.ONLY)
  *   when switching Hourly / Daily / Weekly / Monthly / Cycle or changing dates.
  */
 
@@ -15,7 +15,7 @@ class MyJPSCard extends HTMLElement {
       );
     }
     this._config = {
-      title: config.title || "MyJPS",
+      title: config.title || "LightBill",
       default_budget: Number(config.default_budget) > 0 ? Number(config.default_budget) : 10000,
       show_bills: config.show_bills !== false,
       ...config,
@@ -215,7 +215,7 @@ class MyJPSCard extends HTMLElement {
     try {
       const resp = await this._hass.callWS({
         type: "call_service",
-        domain: "myjps",
+        domain: "lightbill",
         service: "get_meter_status_details",
         service_data: {
           account_number: accountNumber,
@@ -340,7 +340,7 @@ class MyJPSCard extends HTMLElement {
     if (!this._billModal) return "";
     const { date, pdfUrl, imageUrl, mode } = this._billModal;
     const activeUrl = mode === "pdf" ? pdfUrl : imageUrl;
-    const proxyUrl = pdfUrl ? `/api/myjps/bill_pdf?url=${encodeURIComponent(pdfUrl)}` : "";
+    const proxyUrl = pdfUrl ? `/api/lightbill/bill_pdf?url=${encodeURIComponent(pdfUrl)}` : "";
     const cs = getComputedStyle(this);
     const q = new URLSearchParams({
       url: proxyUrl,
@@ -350,7 +350,7 @@ class MyJPSCard extends HTMLElement {
       muted: cs.getPropertyValue("--secondary-text-color").trim() || "#8b9bb0",
       accent: cs.getPropertyValue("--mj-accent-1").trim() || "#3cd2a5",
     });
-    const viewerUrl = `/myjps_static/pdf-viewer.html?v=1.9.5&${q.toString()}`;
+    const viewerUrl = `/lightbill_static/pdf-viewer.html?v=1.9.5&${q.toString()}`;
     return `
       <div class="detail-backdrop" id="billBackdrop">
         <div class="detail-modal bill-viewer-modal" role="dialog" aria-label="Bill Quick View">
@@ -705,7 +705,7 @@ class MyJPSCard extends HTMLElement {
     try {
       const resp = await this._hass.callWS({
         type: "call_service",
-        domain: "myjps",
+        domain: "lightbill",
         service: "get_usage_history",
         service_data: {
           account_number: accountNumber,
@@ -2343,14 +2343,14 @@ class MyJPSCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("myjps-card")) {
-  customElements.define("myjps-card", MyJPSCard);
+if (!customElements.get("lightbill-card")) {
+  customElements.define("lightbill-card", MyJPSCard);
 }
 
 window.customCards = window.customCards || [];
 window.customCards.push({
-  type: "myjps-card",
-  name: "MyJPS Card",
+  type: "lightbill-card",
+  name: "LightBill Card",
   description:
     "Shows JPS account status, balance, due date, cycle budget, live Hourly/Daily/Weekly/Monthly usage chart, meter check timeline, and bill PDFs.",
 });

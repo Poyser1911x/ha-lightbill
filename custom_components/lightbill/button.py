@@ -41,7 +41,7 @@ class MyJPSCheckMeterButton(CoordinatorEntity[MyJPSCoordinator], ButtonEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_check_meter_status"
+        return f"lightbill_{self._account_number}_check_meter_status"
 
     @property
     def device_info(self) -> DeviceInfo:

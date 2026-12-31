@@ -2,13 +2,13 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to MyJPS",
-        "description": "Sign in with your MyJPS account.",
+        "title": "Connect LightBill",
+        "description": "Sign in with your MyJPS account (unofficial integration).",
         "data": {
           "email": "Email or Phone",
           "password": "Password",
           "enable_outages": "Include public JPS live outages",
-          "show_in_sidebar": "Show MyJPS dashboard in sidebar",
+          "show_in_sidebar": "Show LightBill dashboard in sidebar",
           "scan_interval": "Poll interval (minutes)"
         }
       }
@@ -26,7 +26,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Configure MyJPS",
+        "title": "Configure LightBill",
         "description": "Choose what to configure.",
         "menu_options": {
           "settings": "General & Solar Settings",
@@ -38,7 +38,7 @@
         "description": "Update polling, outage, and optional combined solar view settings. For accurate Solar Savings, pick your inverter's Daily Consumption (load) energy sensor rather than raw PV generation.",
         "data": {
           "enable_outages": "Include public JPS live outages",
-          "show_in_sidebar": "Show MyJPS dashboard in sidebar",
+          "show_in_sidebar": "Show LightBill dashboard in sidebar",
           "scan_interval": "Poll interval (minutes)",
           "monthly_calc_mode": "Monthly chart calculation mode",
           "show_combined_card": "Show Combined Property Energy card (when solar sensor is set)",
@@ -67,7 +67,7 @@
       "backfill_failed": "Deye Cloud backfill failed. Check your credentials, Base URL, and Station ID."
     },
     "abort": {
-      "backfill_done": "Imported {daily_count} daily and {monthly_count} monthly solar records into Home Assistant storage. Refresh the MyJPS dashboard to view them."
+      "backfill_done": "Imported {daily_count} daily and {monthly_count} monthly solar records into Home Assistant storage. Refresh the LightBill dashboard to view them."
     }
   }
 }

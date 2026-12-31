@@ -383,7 +383,7 @@ class MyJPSCombinedCard extends HTMLElement {
     try {
       const resp = await this._hass.callWS({
         type: "call_service",
-        domain: "myjps",
+        domain: "lightbill",
         service: "get_solar_backfill",
         service_data: {},
         return_response: true,
@@ -557,7 +557,7 @@ class MyJPSCombinedCard extends HTMLElement {
     const endDate = yr === currentYr ? this._todayIso() : `${yr}-12-31`;
     const resp = await this._hass.callWS({
       type: "call_service",
-      domain: "myjps",
+      domain: "lightbill",
       service: "get_usage_history",
       service_data: {
         account_number: acct.accountNumber,
@@ -611,7 +611,7 @@ class MyJPSCombinedCard extends HTMLElement {
       try {
         const resp = await this._hass.callWS({
           type: "call_service",
-          domain: "myjps",
+          domain: "lightbill",
           service: "get_usage_history",
           service_data: {
             account_number: acct.accountNumber,
@@ -813,7 +813,7 @@ class MyJPSCombinedCard extends HTMLElement {
       (totSolar * s.blendedRate).toFixed(2),
     ];
 
-    const fname = `myjps-energy-${this._interval.toLowerCase()}-${startIso}-to-${endIso}`;
+    const fname = `lightbill-energy-${this._interval.toLowerCase()}-${startIso}-to-${endIso}`;
     let blob;
     let ext;
     if (format === "xls") {
@@ -1395,6 +1395,6 @@ class MyJPSCombinedCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("myjps-combined-card")) {
-  customElements.define("myjps-combined-card", MyJPSCombinedCard);
+if (!customElements.get("lightbill-combined-card")) {
+  customElements.define("lightbill-combined-card", MyJPSCombinedCard);
 }

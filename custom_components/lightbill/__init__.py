@@ -54,12 +54,12 @@ from .deye_backfill import (
 
 _MANIFEST_PATH = Path(__file__).parent / "manifest.json"
 INTEGRATION_VERSION = json.loads(_MANIFEST_PATH.read_text(encoding="utf-8")).get("version", "0")
-CARD_URL = f"/myjps_static/myjps-card.js?v={INTEGRATION_VERSION}"
-CARD_PATH = Path(__file__).parent / "frontend" / "myjps-card.js"
-COMBINED_CARD_PATH = Path(__file__).parent / "frontend" / "myjps-combined-card.js"
-OUTAGE_MAP_PATH = Path(__file__).parent / "frontend" / "myjps-outage-map.js"
-PANEL_URL = f"/myjps_static/myjps-panel.js?v={INTEGRATION_VERSION}"
-PANEL_PATH = Path(__file__).parent / "frontend" / "myjps-panel.js"
+CARD_URL = f"/lightbill_static/lightbill-card.js?v={INTEGRATION_VERSION}"
+CARD_PATH = Path(__file__).parent / "frontend" / "lightbill-card.js"
+COMBINED_CARD_PATH = Path(__file__).parent / "frontend" / "lightbill-combined-card.js"
+OUTAGE_MAP_PATH = Path(__file__).parent / "frontend" / "lightbill-outage-map.js"
+PANEL_URL = f"/lightbill_static/lightbill-panel.js?v={INTEGRATION_VERSION}"
+PANEL_PATH = Path(__file__).parent / "frontend" / "lightbill-panel.js"
 PDF_VIEWER_PATH = Path(__file__).parent / "frontend" / "pdf-viewer.html"
 ICON_PATH = Path(__file__).parent / "brand" / "icon.png"
 DARK_ICON_PATH = Path(__file__).parent / "brand" / "dark_icon.png"
@@ -115,7 +115,7 @@ MARK_READ_SCHEMA = vol.Schema(
 class MyJPSBillPdfView(HomeAssistantView):
     """Same-origin proxy for JPS bill PDFs so iframes bypass X-Frame-Options."""
 
-    url = "/api/myjps/bill_pdf"
+    url = "/api/lightbill/bill_pdf"
     name = "api:myjps:bill_pdf"
     requires_auth = False
 
@@ -156,15 +156,15 @@ async def _async_register_card(hass: HomeAssistant) -> None:
         return
     await hass.http.async_register_static_paths(
         [
-            StaticPathConfig("/myjps_static/myjps-card.js", str(CARD_PATH), cache_headers=False),
-            StaticPathConfig("/myjps_static/myjps-combined-card.js", str(COMBINED_CARD_PATH), cache_headers=False),
-            StaticPathConfig("/myjps_static/myjps-outage-map.js", str(OUTAGE_MAP_PATH), cache_headers=False),
-            StaticPathConfig("/myjps_static/myjps-panel.js", str(PANEL_PATH), cache_headers=False),
-            StaticPathConfig("/myjps_static/pdf-viewer.html", str(PDF_VIEWER_PATH), cache_headers=False),
-            StaticPathConfig("/myjps_static/icon.png", str(ICON_PATH), cache_headers=False),
-            StaticPathConfig("/myjps_static/dark_icon.png", str(DARK_ICON_PATH), cache_headers=False),
-            StaticPathConfig("/myjps_static/outage-unplanned.svg", str(OUTAGE_UNPLANNED_ICON_PATH), cache_headers=False),
-            StaticPathConfig("/myjps_static/outage-planned.svg", str(OUTAGE_PLANNED_ICON_PATH), cache_headers=False),
+            StaticPathConfig("/lightbill_static/lightbill-card.js", str(CARD_PATH), cache_headers=False),
+            StaticPathConfig("/lightbill_static/lightbill-combined-card.js", str(COMBINED_CARD_PATH), cache_headers=False),
+            StaticPathConfig("/lightbill_static/lightbill-outage-map.js", str(OUTAGE_MAP_PATH), cache_headers=False),
+            StaticPathConfig("/lightbill_static/lightbill-panel.js", str(PANEL_PATH), cache_headers=False),
+            StaticPathConfig("/lightbill_static/pdf-viewer.html", str(PDF_VIEWER_PATH), cache_headers=False),
+            StaticPathConfig("/lightbill_static/icon.png", str(ICON_PATH), cache_headers=False),
+            StaticPathConfig("/lightbill_static/dark_icon.png", str(DARK_ICON_PATH), cache_headers=False),
+            StaticPathConfig("/lightbill_static/outage-unplanned.svg", str(OUTAGE_UNPLANNED_ICON_PATH), cache_headers=False),
+            StaticPathConfig("/lightbill_static/outage-planned.svg", str(OUTAGE_PLANNED_ICON_PATH), cache_headers=False),
         ]
     )
     hass.http.register_view(MyJPSBillPdfView())
@@ -178,12 +178,12 @@ def _sync_sidebar_panel(hass: HomeAssistant, show_in_sidebar: bool) -> None:
         async_register_built_in_panel(
             hass,
             component_name="custom",
-            sidebar_title="MyJPS",
+            sidebar_title="LightBill",
             sidebar_icon="mdi:lightning-bolt",
-            frontend_url_path="myjps",
+            frontend_url_path="lightbill",
             config={
                 "_panel_custom": {
-                    "name": "myjps-panel",
+                    "name": "lightbill-panel",
                     "embed_iframe": False,
                     "trust_external": False,
                     "module_url": PANEL_URL,
@@ -265,7 +265,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
             notification_key: str = call.data["notification_key"]
             coordinators: dict[str, MyJPSCoordinator] = hass.data.get(DOMAIN, {})
             if not coordinators:
-                raise HomeAssistantError("MyJPS integration is not loaded.")
+                raise HomeAssistantError("LightBill integration is not loaded.")
             target_coord = next(iter(coordinators.values()))
             await target_coord.client.async_mark_notification_read(notification_key)
             await target_coord.async_request_refresh()
@@ -282,7 +282,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
         async def handle_refresh(_call: ServiceCall) -> None:
             coordinators: dict[str, MyJPSCoordinator] = hass.data.get(DOMAIN, {})
             if not coordinators:
-                raise HomeAssistantError("MyJPS integration is not loaded.")
+                raise HomeAssistantError("LightBill integration is not loaded.")
             for coord in list(coordinators.values()):
                 await coord.async_request_refresh()
 
@@ -361,7 +361,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
             account_number: str | None = call.data.get("account_number")
             coordinators: dict[str, MyJPSCoordinator] = hass.data.get(DOMAIN, {})
             if not coordinators:
-                raise HomeAssistantError("MyJPS integration is not loaded.")
+                raise HomeAssistantError("LightBill integration is not loaded.")
             for coord in list(coordinators.values()):
                 await coord.async_reparse_bills(account_number)
 
@@ -378,7 +378,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
             mode: str = call.data["mode"]
             coordinators: dict[str, MyJPSCoordinator] = hass.data.get(DOMAIN, {})
             if not coordinators:
-                raise HomeAssistantError("MyJPS integration is not loaded.")
+                raise HomeAssistantError("LightBill integration is not loaded.")
             skip_reload = hass.data.setdefault(f"{DOMAIN}_skip_reload", set())
             for coord in list(coordinators.values()):
                 updated_opts = {**(coord.entry.options or {}), CONF_MONTHLY_CALC_MODE: mode}

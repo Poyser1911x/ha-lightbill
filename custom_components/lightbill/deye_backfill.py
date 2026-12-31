@@ -20,8 +20,8 @@ from homeassistant.helpers.storage import Store
 _LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
-STORAGE_KEY = "myjps_solar_backfill"
-SYNC_CONFIG_KEY = "myjps_deye_sync"
+STORAGE_KEY = "lightbill_solar_backfill"
+SYNC_CONFIG_KEY = "lightbill_deye_sync"
 
 
 class DeyeBackfillError(Exception):

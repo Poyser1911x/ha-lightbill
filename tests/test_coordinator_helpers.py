@@ -1,4 +1,4 @@
-"""Unit tests for pure helper functions in custom_components.myjps.coordinator."""
+"""Unit tests for pure helper functions in custom_components.lightbill.coordinator."""
 
 from __future__ import annotations
 

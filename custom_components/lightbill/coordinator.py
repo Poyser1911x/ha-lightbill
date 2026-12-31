@@ -258,6 +258,6 @@ class MyJPSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except MyJPSError as exc:
             raise UpdateFailed(str(exc)) from exc
         except Exception as exc:  # pylint: disable=broad-except
-            raise UpdateFailed(f"Error communicating with MyJPS: {exc}") from exc
+            raise UpdateFailed(f"Error communicating with LightBill: {exc}") from exc
         finally:
             self._persist_tokens()

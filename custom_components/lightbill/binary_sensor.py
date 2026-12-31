@@ -70,7 +70,7 @@ class MyJPSInOutageBinarySensor(_MyJPSAccountBinarySensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_in_outage"
+        return f"lightbill_{self._account_number}_in_outage"
 
     @property
     def is_on(self) -> bool:
@@ -93,7 +93,7 @@ class MyJPSOverBudgetBinarySensor(_MyJPSAccountBinarySensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_over_budget"
+        return f"lightbill_{self._account_number}_over_budget"
 
     @property
     def is_on(self) -> bool:

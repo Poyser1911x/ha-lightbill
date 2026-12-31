@@ -108,7 +108,7 @@ class MyJPSDailyUsageSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_daily_usage"
+        return f"lightbill_{self._account_number}_daily_usage"
 
     @property
     def native_value(self) -> float | None:
@@ -134,7 +134,7 @@ class MyJPSHourlyUsageSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_hourly_usage"
+        return f"lightbill_{self._account_number}_hourly_usage"
 
     @property
     def native_value(self) -> float | None:
@@ -159,7 +159,7 @@ class MyJPSMeterStatusSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_meter_status"
+        return f"lightbill_{self._account_number}_meter_status"
 
     @property
     def native_value(self) -> str | None:
@@ -202,7 +202,7 @@ class MyJPSLastMeterCheckSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_last_meter_check"
+        return f"lightbill_{self._account_number}_last_meter_check"
 
     @property
     def native_value(self) -> datetime | None:
@@ -238,7 +238,7 @@ class MyJPSBalanceOutstandingSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_balance_outstanding"
+        return f"lightbill_{self._account_number}_balance_outstanding"
 
     @property
     def native_value(self) -> float | None:
@@ -268,7 +268,7 @@ class MyJPSCurrentBillSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_current_bill"
+        return f"lightbill_{self._account_number}_current_bill"
 
     @property
     def native_value(self) -> float | None:
@@ -298,7 +298,7 @@ class MyJPSLatestBillPdfSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_latest_bill_pdf"
+        return f"lightbill_{self._account_number}_latest_bill_pdf"
 
     @property
     def native_value(self) -> str | None:
@@ -331,7 +331,7 @@ class MyJPSServiceStatusSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_service_status"
+        return f"lightbill_{self._account_number}_service_status"
 
     @property
     def native_value(self) -> str | None:
@@ -359,7 +359,7 @@ class MyJPSCurrentPeriodUsageSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_current_period_usage"
+        return f"lightbill_{self._account_number}_current_period_usage"
 
     @property
     def native_value(self) -> float | None:
@@ -387,7 +387,7 @@ class MyJPSCurrentPeriodChargesSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_current_period_charges"
+        return f"lightbill_{self._account_number}_current_period_charges"
 
     @property
     def native_value(self) -> float | None:
@@ -405,7 +405,7 @@ class MyJPSProjectedUsageSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_projected_usage"
+        return f"lightbill_{self._account_number}_projected_usage"
 
     @property
     def native_value(self) -> float | None:
@@ -423,7 +423,7 @@ class MyJPSProjectedBillSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_projected_bill"
+        return f"lightbill_{self._account_number}_projected_bill"
 
     @property
     def native_value(self) -> float | None:
@@ -441,7 +441,7 @@ class MyJPSMonthlyBudgetSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_monthly_budget"
+        return f"lightbill_{self._account_number}_monthly_budget"
 
     @property
     def native_value(self) -> float | None:
@@ -467,7 +467,7 @@ class MyJPSLastBilledUsageSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_last_billed_usage"
+        return f"lightbill_{self._account_number}_last_billed_usage"
 
     @property
     def native_value(self) -> float | None:
@@ -510,7 +510,7 @@ class MyJPSUnreadNotificationsSensor(_MyJPSNotificationSensor):
 
     @property
     def unique_id(self) -> str:
-        return "myjps_unread_notifications"
+        return "lightbill_unread_notifications"
 
     @property
     def native_value(self) -> int:
@@ -535,7 +535,7 @@ class MyJPSLatestNotificationSensor(_MyJPSNotificationSensor):
 
     @property
     def unique_id(self) -> str:
-        return "myjps_latest_notification"
+        return "lightbill_latest_notification"
 
     @property
     def native_value(self) -> str | None:
@@ -567,7 +567,7 @@ class MyJPSBillDueDateSensor(_MyJPSAccountSensor):
 
     @property
     def unique_id(self) -> str:
-        return f"myjps_{self._account_number}_bill_due_date"
+        return f"lightbill_{self._account_number}_bill_due_date"
 
     @property
     def native_value(self) -> date | None:
@@ -605,7 +605,7 @@ class MyJPSActiveOutagesSensor(_MyJPSOutageSensor):
 
     @property
     def unique_id(self) -> str:
-        return "myjps_public_active_outages"
+        return "lightbill_public_active_outages"
 
     @property
     def native_value(self) -> int:
@@ -625,7 +625,7 @@ class MyJPSCustomersAffectedSensor(_MyJPSOutageSensor):
 
     @property
     def unique_id(self) -> str:
-        return "myjps_public_customers_affected"
+        return "lightbill_public_customers_affected"
 
     @property
     def native_value(self) -> int:

@@ -2,7 +2,7 @@
 
 import os
 
-DOMAIN = "myjps"
+DOMAIN = "lightbill"
 BASE_URL = "https://uapi.myjps.net"
 PUBLIC_OUTAGE_URL = (
     "https://jps-generation-mix-public.s3.us-east-1.amazonaws.com"

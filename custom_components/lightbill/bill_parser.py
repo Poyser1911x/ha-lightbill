@@ -16,7 +16,7 @@ from homeassistant.helpers.storage import Store
 _LOGGER = logging.getLogger(__name__)
 
 STORE_VERSION = 1
-STORE_KEY = "myjps_bill_metadata"
+STORE_KEY = "lightbill_bill_metadata"
 MAX_NEW_PDFS_PER_SYNC = 3
 FAILED_RETRY_HOURS = 24
 PDF_TIMEOUT = aiohttp.ClientTimeout(total=20)

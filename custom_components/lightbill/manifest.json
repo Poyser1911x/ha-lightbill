@@ -1,0 +1,16 @@
+{
+  "domain": "lightbill",
+  "name": "LightBill",
+  "codeowners": [
+    "@poyser"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/Poyser1911x/ha-lightbill",
+  "issue_tracker": "https://github.com/Poyser1911x/ha-lightbill/issues",
+  "iot_class": "cloud_polling",
+  "requirements": [
+    "cryptography>=41.0.0",
+    "pypdf>=4.0.0"
+  ],
+  "version": "3.0.0"
+}

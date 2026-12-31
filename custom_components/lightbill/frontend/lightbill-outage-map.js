@@ -313,7 +313,7 @@ class MyJPSOutageMap extends HTMLElement {
   }
 }
 
-if (!customElements.get("myjps-outage-map")) {
-  customElements.define("myjps-outage-map", MyJPSOutageMap);
+if (!customElements.get("lightbill-outage-map")) {
+  customElements.define("lightbill-outage-map", MyJPSOutageMap);
 }
 

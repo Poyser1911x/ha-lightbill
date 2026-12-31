@@ -1,12 +1,12 @@
-# MyJPS Home Assistant Integration
+# LightBill
 
-Home Assistant custom integration, built-in sidebar dashboard, and Lovelace card for **Jamaica Public Service (`MyJPS`)**.
+> **Unofficial Community Integration:** LightBill is an **independent, unofficial** Home Assistant custom integration for tracking Jamaica Public Service (JPS / MyJPS) electricity usage, billing, live outages, and optional solar savings. It is **not** affiliated with, endorsed by, sponsored by, or supported by Jamaica Public Service (JPS) or the Open Home Foundation. All product names and trademarks belong to their respective owners and are used solely for identification purposes.
 
-Tracks live electricity usage (hourly, daily, weekly, monthly), billing balances, cycle budget projections, meter service status checks, bill PDFs, notifications, optional islandwide outages, and optional combined whole-property solar savings.
+Tracks live electricity usage (hourly, daily, weekly, monthly, and billing cycle), billing balances, cycle budget projections, meter service status checks, PDF bills (`Actual` vs `Estimated` detection), notifications, optional islandwide outage mapping, and optional combined whole-property solar savings.
 
 > **Jump to:** [Screenshots](#screenshots) · [Combined Solar & Deye Integration](#combined-solar--deye-integration) · [Features](#features) · [Installation](#installation) · [Services](#services)
 
-![MyJPS Energy Dashboard Demo](docs/dashboard-demo.png)
+![LightBill Energy Dashboard Demo](docs/dashboard-demo.png)
 
 ## Screenshots
 
@@ -36,7 +36,7 @@ Optionally display a **Combined Property Energy** card at the top of the dashboa
 | ![Combined Daily Solar Savings](docs/demo-combined-daily.png) | ![Combined Weekly Solar Savings](docs/demo-combined-weekly.png) | ![Combined Monthly Solar Savings](docs/demo-combined-monthly.png) |
 
 ### Setup (DeyeCloud, Sunsynk, Solarman, etc.)
-1. Go to **Settings → Devices & Services → MyJPS → Configure → General & Solar Settings**.
+1. Go to **Settings → Devices & Services → LightBill → Configure → General & Solar Settings**.
 2. Enable **Show Combined Property Energy card**.
 3. Pick your sensors using the dropdowns:
    - **Solar production energy sensor (`kWh`)** — required to show the card (e.g. `Solar Generation Today` from DeyeCloud or Sunsynk).
@@ -59,7 +59,7 @@ Home Assistant's Long-Term Statistics only begin recording from the day you add 
 
 ## Features
 - **Built-in sidebar dashboard (`⚡ MyJPS`):** Automatically discovers every linked JPS account with live outage, clickable unread alerts (**Mark as read**), a manual **Refresh** button, and a **16-theme picker** (defaulting to JPS **Light** / **Dark**). Can be toggled on/off anytime from **Configure**.
-- **Interactive usage chart (`myjps-card`):** Defaults to **Hourly (Today)** with switching between **Hourly**, **Daily**, **Weekly**, and **Monthly**, custom frosted calendar & year picker, `<` / `>` step navigation (`1 day` / `1 week` / `1 year`), zero-filled intervals with **Week-of-month** labels and full bar x-axis labels, and floating tooltips with `~JMD` cost per bar.
+- **Interactive usage chart (`lightbill-card`):** Defaults to **Hourly (Today)** with switching between **Hourly**, **Daily**, **Weekly**, and **Monthly**, custom frosted calendar & year picker, `<` / `>` step navigation (`1 day` / `1 week` / `1 year`), zero-filled intervals with **Week-of-month** labels and full bar x-axis labels, and floating tooltips with `~JMD` cost per bar.
 - **Live cost estimates:** Shows **3-decimal `kWh`** precision alongside an estimated `~JMD` total for the selected period and a `~JMD XX.XX/kWh` rate pill derived from your last bill (with tooltip breakdown).
 - **Cycle budget tracking:** Shows current cycle estimated JMD cost and kWh against your configured monthly budget (or an auto-sized budget rounded up from your last bill, falling back to `JMD 10,000.00`) with a **Projected Bill** marker.
 - **Meter health timeline & details:** Compact status strip showing the latest check result, duration, and recent status dots — expands into a full check history timeline where each check opens a **details modal** with duration and hourly readings bar chart.
@@ -74,13 +74,13 @@ Home Assistant's Long-Term Statistics only begin recording from the day you add 
 1. Go to **Settings → Marketplace**.
 2. Click **Add from link** and paste:
    ```text
-   https://github.com/Poyser1911x/ha-myjps
+   https://github.com/Poyser1911x/ha-lightbill
    ```
 3. Install **MyJPS** and restart Home Assistant.
 4. Go to **Settings → Devices & Services → + Add Integration → MyJPS** and sign in.
 
 ### Manual
-1. Copy `custom_components/myjps` into `<HA_CONFIG>/custom_components/myjps`.
+1. Copy `custom_components/lightbill` into `<HA_CONFIG>/custom_components/lightbill`.
 2. Restart Home Assistant.
 3. Add **MyJPS** under **Settings → Devices & Services → + Add Integration**.
 
@@ -93,13 +93,13 @@ After setup, open **Settings → Devices & Services → MyJPS → Configure** to
 | **Show MyJPS dashboard in sidebar** | `true` | Registers or removes the built-in `MyJPS` sidebar panel. |
 | **Poll interval (minutes)** | `60` | Background polling frequency (`15`–`720` minutes). |
 
-## Custom Dashboard Card (`myjps-card`)
-The card is bundled and auto-registered at `/myjps_static/myjps-card.js` — no separate HACS card install needed.
+## Custom Dashboard Card (`lightbill-card`)
+The card is bundled and auto-registered at `/myjps_static/lightbill-card.js` — no separate HACS card install needed.
 
 Add a **Manual** card to any dashboard using a placeholder prefix matching your entity IDs:
 
 ```yaml
-type: custom:myjps-card
+type: custom:lightbill-card
 title: Main Residence
 account_prefix: sensor.jps_account_100001_200001
 default_budget: 10000
@@ -109,15 +109,15 @@ show_bills: true
 *(If you renamed a device in Home Assistant, use the prefix before `_service_status` or `_daily_usage`.)*
 
 ## Services
-- `myjps.get_usage_history` — Live on-demand usage queries (`Hourly` | `Daily` | `Weekly` | `Monthly`) used by the chart and available in automations/Developer Tools.
-- `myjps.get_meter_status_details` — Fetches full details and hourly readings for a past meter status check.
-- `myjps.mark_notification_read` — Marks a MyJPS notification as read.
-- `myjps.refresh` — Manually refreshes all MyJPS sensors immediately.
-- `myjps.get_solar_config` — Returns the configured optional solar entity IDs for the combined card.
-- `myjps.get_solar_backfill` — Returns persisted one-time daily & monthly solar backfill totals.
+- `lightbill.get_usage_history` — Live on-demand usage queries (`Hourly` | `Daily` | `Weekly` | `Monthly`) used by the chart and available in automations/Developer Tools.
+- `lightbill.get_meter_status_details` — Fetches full details and hourly readings for a past meter status check.
+- `lightbill.mark_notification_read` — Marks a MyJPS notification as read.
+- `lightbill.refresh` — Manually refreshes all MyJPS sensors immediately.
+- `lightbill.get_solar_config` — Returns the configured optional solar entity IDs for the combined card.
+- `lightbill.get_solar_backfill` — Returns persisted one-time daily & monthly solar backfill totals.
 
 ```yaml
-action: myjps.get_usage_history
+action: lightbill.get_usage_history
 data:
   account_number: "100001-200001"
   interval_type: Hourly # Hourly | Daily | Weekly | Monthly

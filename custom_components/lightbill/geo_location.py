@@ -112,7 +112,7 @@ class MyJPSOutageEvent(GeolocationEvent):
     ) -> None:
         self.hass = hass
         self._outage_key = outage_key
-        self._attr_unique_id = f"myjps_outage_{outage_key}"
+        self._attr_unique_id = f"lightbill_outage_{outage_key}"
         self._apply(item, coords)
 
     def _apply(self, item: dict[str, Any], coords: tuple[float, float]) -> None:
@@ -131,9 +131,9 @@ class MyJPSOutageEvent(GeolocationEvent):
             else "mdi:transmission-tower-off"
         )
         self._attr_entity_picture = (
-            "/myjps_static/outage-planned.svg"
+            "/lightbill_static/outage-planned.svg"
             if str(outage_type).lower() == "planned"
-            else "/myjps_static/outage-unplanned.svg"
+            else "/lightbill_static/outage-unplanned.svg"
         )
         home_lat = self.hass.config.latitude
         home_lon = self.hass.config.longitude

@@ -8,7 +8,7 @@ import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PKG_DIR = ROOT / "custom_components" / "myjps"
+PKG_DIR = ROOT / "custom_components" / "lightbill"
 
 
 class FakeStore:
@@ -58,7 +58,7 @@ def install_ha_stubs() -> None:
     sys.modules["homeassistant.helpers.update_coordinator"].UpdateFailed = Exception
 
     # Ensure relative imports inside loaded modules resolve without running __init__.py
-    pkg_name = "custom_components.myjps"
+    pkg_name = "custom_components.lightbill"
     if "custom_components" not in sys.modules:
         cc = types.ModuleType("custom_components")
         cc.__path__ = [str(ROOT / "custom_components")]
@@ -70,9 +70,9 @@ def install_ha_stubs() -> None:
 
 
 def load_module(mod_name: str):
-    """Load custom_components.myjps.<mod_name> without executing package __init__.py."""
+    """Load custom_components.lightbill.<mod_name> without executing package __init__.py."""
     install_ha_stubs()
-    full_name = f"custom_components.myjps.{mod_name}"
+    full_name = f"custom_components.lightbill.{mod_name}"
     if full_name in sys.modules:
         return sys.modules[full_name]
     path = PKG_DIR / f"{mod_name}.py"

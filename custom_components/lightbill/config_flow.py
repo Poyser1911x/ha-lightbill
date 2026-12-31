@@ -92,7 +92,7 @@ class MyJPSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     _LOGGER.exception("Unexpected error during MyJPS login")
                     errors["base"] = "unknown"
                 else:
-                    await self.async_set_unique_id(f"myjps_{auth['user_id'] or email}")
+                    await self.async_set_unique_id(f"lightbill_{auth['user_id'] or email}")
                     self._abort_if_unique_id_configured()
                     return self.async_create_entry(
                         title=f"MyJPS ({email})",

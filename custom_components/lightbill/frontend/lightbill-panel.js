@@ -1,14 +1,14 @@
 /**
- * Built-in MyJPS Sidebar Panel for Home Assistant (v2.9.1)
+ * Built-in LightBill Sidebar Panel for Home Assistant (v3.0.0)
  *
  * Automatically discovers every MyJPS account from `hass.states` and renders
- * a responsive dashboard grid of <myjps-card> components with the official
+ * a responsive dashboard grid of <lightbill-card> components with the official
  * JPS default theme plus curated color schemes in a hover-friendly `>` menu.
  */
 
-import "./myjps-card.js?v=2.9.1";
-import "./myjps-combined-card.js?v=2.9.1";
-import "./myjps-outage-map.js?v=2.9.1";
+import "./lightbill-card.js?v=3.0.0";
+import "./lightbill-combined-card.js?v=3.0.0";
+import "./lightbill-outage-map.js?v=3.0.0";
 
 const THEME_GROUPS = [
   {
@@ -184,7 +184,7 @@ class MyJPSPanel extends HTMLElement {
     this._themeMenuOpen = false;
     this._activeGroup = null;
     try {
-      const saved = localStorage.getItem("myjps_theme");
+      const saved = localStorage.getItem("lightbill_theme");
       this._themeId = saved && THEMES[saved] ? saved : "jps";
     } catch (_e) {
       this._themeId = "jps";
@@ -213,7 +213,7 @@ class MyJPSPanel extends HTMLElement {
     const t = THEMES[id] || THEMES.jps;
     this._themeId = THEMES[id] ? id : "jps";
     try {
-      localStorage.setItem("myjps_theme", this._themeId);
+      localStorage.setItem("lightbill_theme", this._themeId);
     } catch (_e) {
       // ignore storage errors
     }
@@ -252,8 +252,8 @@ class MyJPSPanel extends HTMLElement {
     const brandLogo = this.shadowRoot.getElementById("brandLogo");
     if (brandLogo) {
       brandLogo.src = isDark
-        ? "/myjps_static/dark_icon.png?v=2.9.1"
-        : "/myjps_static/icon.png?v=2.9.1";
+        ? "/lightbill_static/dark_icon.png?v=3.0.0"
+        : "/lightbill_static/icon.png?v=3.0.0";
     }
     const outageMap = this.shadowRoot.getElementById("outageMap");
     if (outageMap && bgHex.length === 6) {
@@ -277,7 +277,7 @@ class MyJPSPanel extends HTMLElement {
       if (this._retryAttempts === 2 && !this._autoRefreshedOnce && this._hass?.callService) {
         this._autoRefreshedOnce = true;
         try {
-          await this._hass.callService("myjps", "refresh", {});
+          await this._hass.callService("lightbill", "refresh", {});
         } catch (_err) {
           // Integration may still be finishing startup; keep retrying
         }
@@ -666,9 +666,9 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" id="brandLogo" src="/myjps_static/icon.png?v=2.9.1" alt="MyJPS" />
+          <img class="brand-logo" id="brandLogo" src="/lightbill_static/icon.png?v=3.0.0" alt="LightBill" />
           <div>
-            <h1>MyJPS Energy Dashboard</h1>
+            <h1>LightBill Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
           </div>
         </div>
@@ -676,7 +676,7 @@ class MyJPSPanel extends HTMLElement {
           <div class="chips" id="chips"></div>
           <button class="chip" id="btnInfo" title="Plain-English guide to how numbers, bills &amp; savings work">${this._icon("info", 14)}<span>Help</span></button>
           <button class="chip" id="btnSettings" title="Customize how charts, bills &amp; updates work">${this._icon("settings", 14)}<span>Settings</span></button>
-          <button class="chip" id="btnRefresh" title="Refresh all MyJPS sensors now">${this._icon("refresh", 14)}<span>Refresh</span></button>
+          <button class="chip" id="btnRefresh" title="Refresh all LightBill sensors now">${this._icon("refresh", 14)}<span>Refresh</span></button>
           <div class="theme-wrap">
             <button class="chip" id="btnTheme" title="Switch theme">${this._icon("palette", 14)}<span id="activeThemeLabel">Theme</span></button>
             <div class="theme-menu" id="themeMenu" hidden>
@@ -687,17 +687,17 @@ class MyJPSPanel extends HTMLElement {
         </div>
       </div>
       <div class="wrap">
-        <myjps-combined-card id="combinedCard" hidden></myjps-combined-card>
+        <lightbill-combined-card id="combinedCard" hidden></lightbill-combined-card>
         <div class="grid" id="grid"></div>
-        <myjps-outage-map id="outageMap" hidden></myjps-outage-map>
+        <lightbill-outage-map id="outageMap" hidden></lightbill-outage-map>
       </div>
       <footer class="panel-footer">
         Made by <strong>D. Poyser</strong> &middot; <a href="https://poyser.me" target="_blank" rel="noopener">poyser.me</a>
       </footer>
       <div class="alerts-backdrop" id="alertsBackdrop" hidden>
-        <div class="alerts-modal" role="dialog" aria-label="MyJPS Alerts">
+        <div class="alerts-modal" role="dialog" aria-label="LightBill Alerts">
           <div class="alerts-head">
-            <h2>${this._icon("bell", 16)}MyJPS Alerts</h2>
+            <h2>${this._icon("bell", 16)}LightBill Alerts</h2>
             <button class="alerts-close" id="alertsClose">${this._icon("x", 13)}Close</button>
           </div>
           <div class="alerts-list" id="alertsList"></div>
@@ -713,7 +713,7 @@ class MyJPSPanel extends HTMLElement {
         </div>
       </div>
       <div class="alerts-backdrop" id="settingsBackdrop" hidden>
-        <div class="alerts-modal settings-modal" role="dialog" aria-label="MyJPS Settings">
+        <div class="alerts-modal settings-modal" role="dialog" aria-label="LightBill Settings">
           <div class="alerts-head">
             <h2>${this._icon("settings", 16)}Settings</h2>
             <button class="alerts-close" id="settingsClose">${this._icon("x", 13)}Close</button>
@@ -744,7 +744,7 @@ class MyJPSPanel extends HTMLElement {
         const label = btnRefresh.querySelector("span");
         if (label) label.textContent = "Refreshing…";
         try {
-          await this._hass.callService("myjps", "refresh", {});
+          await this._hass.callService("lightbill", "refresh", {});
           this._solarConfigLoaded = false;
           await this._loadSolarConfig();
           const combined = this.shadowRoot.getElementById("combinedCard");
@@ -898,7 +898,7 @@ class MyJPSPanel extends HTMLElement {
       try {
         const bfResp = await this._hass.callWS({
           type: "call_service",
-          domain: "myjps",
+          domain: "lightbill",
           service: "get_solar_backfill",
           service_data: {},
           return_response: true,
@@ -951,7 +951,7 @@ class MyJPSPanel extends HTMLElement {
         <div class="set-actions">
           ${syncEnabled ? `<button type="button" class="set-btn primary" id="btnSyncDeyeNow">${this._icon("refresh", 13)}Sync Solar Now</button>` : ""}
           <button type="button" class="set-btn" id="btnReloadSolar">${this._icon("refresh", 13)}Reload Solar Data</button>
-          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">${syncEnabled ? "Update Deye Sync →" : "Set Up Nightly Sync →"}</a>
+          <a class="set-btn" href="/config/integrations/integration/lightbill" target="_self">${syncEnabled ? "Update Deye Sync →" : "Set Up Nightly Sync →"}</a>
           ${syncEnabled ? `<button type="button" class="set-btn" id="btnDisableDeyeSync">Disable Auto-Sync</button>` : ""}
         </div>
       </div>`
@@ -964,7 +964,7 @@ class MyJPSPanel extends HTMLElement {
           </div>
         </div>
         <div class="set-actions">
-          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">Set Up Solar →</a>
+          <a class="set-btn" href="/config/integrations/integration/lightbill" target="_self">Set Up Solar →</a>
         </div>
       </div>`;
 
@@ -1022,7 +1022,7 @@ class MyJPSPanel extends HTMLElement {
         <div class="set-actions">
           <button type="button" class="set-btn" id="btnSetRefresh">${this._icon("refresh", 13)}Update Now</button>
           <button type="button" class="set-btn" id="btnClearChartCache">Reload Charts</button>
-          <a class="set-btn" href="/config/integrations/integration/myjps" target="_self">More Settings in HA →</a>
+          <a class="set-btn" href="/config/integrations/integration/lightbill" target="_self">More Settings in HA →</a>
         </div>
       </div>
 
@@ -1044,7 +1044,7 @@ class MyJPSPanel extends HTMLElement {
         body.querySelectorAll("[data-set-mode]").forEach((b) => { b.disabled = true; });
         setStatus("Saving monthly calculation mode…");
         try {
-          await this._hass.callService("myjps", "set_monthly_mode", { mode: nextMode });
+          await this._hass.callService("lightbill", "set_monthly_mode", { mode: nextMode });
           if (!this._solarConfig) this._solarConfig = {};
           this._solarConfig.monthly_calc_mode = nextMode;
           this._syncCards();
@@ -1068,7 +1068,7 @@ class MyJPSPanel extends HTMLElement {
         btnReparse.disabled = true;
         setStatus("Clearing bill cache and starting re-parse (up to 3 PDFs per poll)…");
         try {
-          await this._hass.callService("myjps", "reparse_bills", {});
+          await this._hass.callService("lightbill", "reparse_bills", {});
           this._solarConfigLoaded = false;
           await this._loadSolarConfig();
           this._renderSettingsBody("Bill metadata cleared and re-parse started.");
@@ -1087,7 +1087,7 @@ class MyJPSPanel extends HTMLElement {
         try {
           const resp = await this._hass.callWS({
             type: "call_service",
-            domain: "myjps",
+            domain: "lightbill",
             service: "sync_deye_now",
             service_data: {},
             return_response: true,
@@ -1117,7 +1117,7 @@ class MyJPSPanel extends HTMLElement {
         btnDisableDeyeSync.disabled = true;
         setStatus("Disabling nightly Deye auto-sync…");
         try {
-          await this._hass.callService("myjps", "disable_deye_sync", {});
+          await this._hass.callService("lightbill", "disable_deye_sync", {});
           this._solarConfigLoaded = false;
           await this._loadSolarConfig();
           this._renderSettingsBody("Nightly auto-sync disabled and saved credentials cleared.");
@@ -1155,12 +1155,12 @@ class MyJPSPanel extends HTMLElement {
     if (btnSetRefresh) {
       btnSetRefresh.addEventListener("click", async () => {
         btnSetRefresh.disabled = true;
-        setStatus("Refreshing all MyJPS sensors…");
+        setStatus("Refreshing all LightBill sensors…");
         try {
-          await this._hass.callService("myjps", "refresh", {});
+          await this._hass.callService("lightbill", "refresh", {});
           this._solarConfigLoaded = false;
           await this._loadSolarConfig();
-          this._renderSettingsBody("All MyJPS sensors refreshed.");
+          this._renderSettingsBody("All LightBill sensors refreshed.");
         } catch (_err) {
           btnSetRefresh.disabled = false;
           setStatus("Refresh failed.", true);
@@ -1308,7 +1308,7 @@ class MyJPSPanel extends HTMLElement {
         btn.textContent = "Marking…";
       }
       try {
-        await this._hass.callService("myjps", "mark_notification_read", {
+        await this._hass.callService("lightbill", "mark_notification_read", {
           notification_key: key,
         });
         const card = listEl.querySelector(`[data-notif-key="${key}"]`);
@@ -1400,8 +1400,8 @@ class MyJPSPanel extends HTMLElement {
       this._cards.clear();
       const stillRetrying = this._retryAttempts < 12;
       grid.innerHTML = stillRetrying
-        ? `<div class="empty">Waiting for MyJPS sensors to finish loading…</div>`
-        : `<div class="empty">No MyJPS accounts found yet. Make sure the integration is configured under <strong>Settings → Devices &amp; Services</strong>.</div>`;
+        ? `<div class="empty">Waiting for LightBill sensors to finish loading…</div>`
+        : `<div class="empty">No LightBill accounts found yet. Make sure the integration is configured under <strong>Settings → Devices &amp; Services</strong>.</div>`;
       const combined = this.shadowRoot.getElementById("combinedCard");
       if (combined) combined.hidden = true;
       if (stillRetrying) this._scheduleStartupRetry();
@@ -1444,7 +1444,7 @@ class MyJPSPanel extends HTMLElement {
     for (const acct of accounts) {
       let card = this._cards.get(acct.prefix);
       if (!card) {
-        card = document.createElement("myjps-card");
+        card = document.createElement("lightbill-card");
         card.setConfig({
           title: acct.title,
           account_prefix: acct.prefix,
@@ -1479,7 +1479,7 @@ class MyJPSPanel extends HTMLElement {
     try {
       const resp = await this._hass.callWS({
         type: "call_service",
-        domain: "myjps",
+        domain: "lightbill",
         service: "get_solar_config",
         service_data: {},
         return_response: true,
@@ -1495,6 +1495,6 @@ class MyJPSPanel extends HTMLElement {
   }
 }
 
-if (!customElements.get("myjps-panel")) {
-  customElements.define("myjps-panel", MyJPSPanel);
+if (!customElements.get("lightbill-panel")) {
+  customElements.define("lightbill-panel", MyJPSPanel);
 }

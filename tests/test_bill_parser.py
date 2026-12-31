@@ -1,4 +1,4 @@
-"""Unit tests for custom_components.myjps.bill_parser."""
+"""Unit tests for custom_components.lightbill.bill_parser."""
 
 from __future__ import annotations
 

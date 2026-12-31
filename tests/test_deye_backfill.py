@@ -1,4 +1,4 @@
-"""Unit tests for custom_components.myjps.deye_backfill."""
+"""Unit tests for custom_components.lightbill.deye_backfill."""
 
 from __future__ import annotations
 
