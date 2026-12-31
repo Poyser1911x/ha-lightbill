@@ -858,11 +858,13 @@ class MyJPSCard extends HTMLElement {
       const end = new Date(`${endIso}T12:00:00`);
       while (cur <= end) {
         const iso = cur.toISOString().slice(0, 10);
+        const hasReading = Object.prototype.hasOwnProperty.call(byDate, iso);
         days.push({
           iso,
           label: this._fmtDate(iso),
           short: this._fmtDateShort(iso),
-          val: byDate[iso] || 0,
+          val: hasReading ? byDate[iso] : 0,
+          reported: hasReading,
         });
         cur.setDate(cur.getDate() + 1);
       }
@@ -877,6 +879,7 @@ class MyJPSCard extends HTMLElement {
             label: `Cycle Wk ${wNum} · ${this._fmtDateShort(sIso)} – ${this._fmtDateShort(eIso)}`,
             short: `Wk ${wNum}`,
             val: slice.reduce((acc, d) => acc + d.val, 0),
+            reported: slice.some((d) => d.reported),
           });
         }
         return weeks;
@@ -1011,9 +1014,11 @@ class MyJPSCard extends HTMLElement {
     const bars = series
       .map((s, idx) => {
         const isHourly = this._interval === "Hourly";
-        const isPending = isHourly && s.reported === false;
+        const isCycle = this._interval === "Cycle";
+        const showStates = isHourly || isCycle;
+        const isPending = showStates && s.reported === false;
         const effectiveVal = !isPending && s.val >= 0.005 ? s.val : 0;
-        const bh = effectiveVal > 0 ? Math.max(6, (effectiveVal / max) * (h - padTop - padBot)) : isHourly ? 5 : 3;
+        const bh = effectiveVal > 0 ? Math.max(6, (effectiveVal / max) * (h - padTop - padBot)) : showStates ? 5 : 3;
         const x = idx * (bw + gap);
         const y = h - bh;
         const hitW = bw + gap;
@@ -1026,7 +1031,7 @@ class MyJPSCard extends HTMLElement {
           rectHtml = `<rect class="bar-rect" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="transparent" stroke="rgba(100,116,139,0.52)" stroke-width="1.2" stroke-dasharray="2.5 2" />`;
           valText = "Pending";
           noteText = "No reading from JPS yet";
-        } else if (isHourly && effectiveVal === 0) {
+        } else if (showStates && effectiveVal === 0) {
           rectHtml = `<rect class="bar-rect" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="#10b981" />`;
           valText = `${s.val.toFixed(3)} kWh`;
           if (estRate > 0 && s.val > 0) {
@@ -1103,7 +1108,7 @@ class MyJPSCard extends HTMLElement {
           }
         </div>
         ${
-          this._interval === "Hourly"
+          this._interval === "Hourly" || this._interval === "Cycle"
             ? `<div class="state-legend"><span class="state-leg-item"><span class="sw-zero"></span>Reported ~0 (&lt; 0.005 kWh)</span><span class="state-leg-item"><span class="sw-pend"></span>Pending (no reading yet)</span></div>`
             : ""
         }
