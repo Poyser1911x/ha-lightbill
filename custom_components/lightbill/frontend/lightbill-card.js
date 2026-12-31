@@ -21,6 +21,7 @@ class MyJPSCard extends HTMLElement {
       ...config,
     };
     this._interval = "Hourly";
+    this._ivMenuOpen = false;
     this._monthlyCalcMode = "calendar_match";
     this._cycleGranularity = "Days";
     this._cycleOffset = 0;
@@ -1628,6 +1629,36 @@ class MyJPSCard extends HTMLElement {
         .chart-axis { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--secondary-text-color); margin-top: 8px; font-variant-numeric: tabular-nums; }
         .chart-axis.all-labels { position: relative; display: block; height: 18px; margin-top: 8px; }
         .chart-axis.all-labels .ax-lbl { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; font-size: 0.65rem; letter-spacing: -0.01em; }
+        .iv-wrap { position: relative; }
+        .iv-trigger {
+          display: inline-flex; align-items: center; gap: 7px;
+          border: 1px solid var(--divider-color, rgba(148,163,184,0.28));
+          background: rgba(148,163,184,0.1);
+          border-radius: 999px;
+          padding: 6px 12px 6px 14px;
+          font-size: 0.8rem; font-weight: 600; color: var(--primary-text-color);
+          font-family: inherit; cursor: pointer;
+          transition: border-color 0.16s ease, background 0.16s ease;
+        }
+        .iv-trigger:hover { border-color: var(--mj-accent-2, rgba(78,156,255,0.45)); background: rgba(148,163,184,0.16); }
+        .iv-menu {
+          position: absolute; left: 0; top: calc(100% + 6px); z-index: 45;
+          min-width: 132px; padding: 5px;
+          background: var(--card-background-color, #ffffff);
+          border: 1px solid var(--divider-color, rgba(148,163,184,0.24));
+          border-radius: 12px;
+          box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22);
+        }
+        .iv-menu[hidden] { display: none; }
+        .iv-opt {
+          width: 100%; display: flex; align-items: center; justify-content: space-between;
+          padding: 7px 10px; border: none; border-radius: 8px;
+          background: transparent; color: var(--primary-text-color);
+          font-size: 0.8rem; font-weight: 600; font-family: inherit;
+          cursor: pointer; text-align: left;
+        }
+        .iv-opt:hover { background: rgba(148,163,184,0.14); }
+        .iv-opt.active { background: var(--mj-ok-bg, rgba(60,210,165,0.14)); color: var(--primary-text-color); }
         .cycle-toggle {
           display: inline-flex; align-items: center;
           padding: 2px; border-radius: 999px;
@@ -1906,11 +1937,17 @@ class MyJPSCard extends HTMLElement {
         <div class="chart-head">
           <span class="chart-title">${this._icon("barChart", 16)}Usage Profile</span>
           <div class="chart-controls">
-            <select class="interval-select" id="intervalSel" aria-label="Interval">
-              ${["Hourly", "Daily", "Weekly", "Monthly", "Cycle"]
-        .map((opt) => `<option value="${opt}" ${this._interval === opt ? "selected" : ""}>${opt}</option>`)
+            <div class="iv-wrap">
+              <button type="button" class="iv-trigger" id="ivTrigger" aria-haspopup="listbox" aria-expanded="${this._ivMenuOpen ? "true" : "false"}">
+                <span>${this._interval}</span>
+                ${this._icon("chevDown", 13)}
+              </button>
+              <div class="iv-menu" id="ivMenu" role="listbox" ${this._ivMenuOpen ? "" : "hidden"}>
+                ${["Hourly", "Daily", "Weekly", "Monthly", "Cycle"]
+        .map((opt) => `<button type="button" class="iv-opt ${this._interval === opt ? "active" : ""}" role="option" aria-selected="${this._interval === opt}" data-iv="${opt}"><span>${opt}</span>${this._interval === opt ? "<span>&#10003;</span>" : ""}</button>`)
         .join("")}
-            </select>
+              </div>
+            </div>
             ${
               this._interval === "Cycle"
                 ? `<div class="cycle-toggle" role="group" aria-label="Cycle grouping">
@@ -2164,15 +2201,41 @@ class MyJPSCard extends HTMLElement {
       });
     }
 
-    const sel = this.shadowRoot.getElementById("intervalSel");
-    if (sel) {
-      sel.addEventListener("change", (e) => {
-        this._interval = e.target.value;
+    const ivTrigger = this.shadowRoot.getElementById("ivTrigger");
+    const ivMenu = this.shadowRoot.getElementById("ivMenu");
+    if (ivTrigger && ivMenu) {
+      ivTrigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._ivMenuOpen = !this._ivMenuOpen;
         this._calOpen = false;
-        if (this._interval === "Cycle") this._cycleOffset = 0;
-        this._liveSeries = null;
-        this._lastFetchKey = "";
-        this._fetchLiveSeries(accountNumber);
+        ivMenu.hidden = !this._ivMenuOpen;
+        ivTrigger.setAttribute("aria-expanded", this._ivMenuOpen ? "true" : "false");
+        const calPop = this.shadowRoot.getElementById("calPopover");
+        if (calPop) calPop.hidden = true;
+      });
+      ivMenu.querySelectorAll("[data-iv]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const next = btn.dataset.iv;
+          this._ivMenuOpen = false;
+          this._calOpen = false;
+          if (next && next !== this._interval) {
+            this._interval = next;
+            if (this._interval === "Cycle") this._cycleOffset = 0;
+            this._liveSeries = null;
+            this._lastFetchKey = "";
+            this._fetchLiveSeries(accountNumber);
+          } else {
+            this._render();
+          }
+        });
+      });
+      this.shadowRoot.addEventListener("click", () => {
+        if (this._ivMenuOpen) {
+          this._ivMenuOpen = false;
+          ivMenu.hidden = true;
+          ivTrigger.setAttribute("aria-expanded", "false");
+        }
       });
     }
     this.shadowRoot.querySelectorAll("[data-cycle-gran]").forEach((btn) => {
