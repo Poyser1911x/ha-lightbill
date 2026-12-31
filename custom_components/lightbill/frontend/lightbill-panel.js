@@ -1,14 +1,14 @@
 /**
- * Built-in LightBill Sidebar Panel for Home Assistant (v3.0.1)
+ * Built-in LightBill Sidebar Panel for Home Assistant (v3.0.2)
  *
  * Automatically discovers every MyJPS account from `hass.states` and renders
  * a responsive dashboard grid of <lightbill-card> components with the official
  * JPS default theme plus curated color schemes in a hover-friendly `>` menu.
  */
 
-import "./lightbill-card.js?v=3.0.1";
-import "./lightbill-combined-card.js?v=3.0.1";
-import "./lightbill-outage-map.js?v=3.0.1";
+import "./lightbill-card.js?v=3.0.2";
+import "./lightbill-combined-card.js?v=3.0.2";
+import "./lightbill-outage-map.js?v=3.0.2";
 
 const THEME_GROUPS = [
   {
@@ -252,9 +252,12 @@ class MyJPSPanel extends HTMLElement {
     const brandLogo = this.shadowRoot.getElementById("brandLogo");
     if (brandLogo) {
       brandLogo.src = isDark
-        ? "/lightbill_static/dark_icon.png?v=3.0.1"
-        : "/lightbill_static/icon.png?v=3.0.1";
+        ? "/lightbill_static/dark_icon.png?v=3.0.2"
+        : "/lightbill_static/icon.png?v=3.0.2";
     }
+    this.style.setProperty("--mj-warn-fg", isDark ? "#fbbf24" : "#b45309");
+    this.style.setProperty("--mj-warn-bg", isDark ? "rgba(255,176,32,0.14)" : "rgba(245,158,11,0.14)");
+    this.style.setProperty("--mj-warn-bd", isDark ? "rgba(255,176,32,0.35)" : "rgba(217,119,6,0.42)");
     const outageMap = this.shadowRoot.getElementById("outageMap");
     if (outageMap && bgHex.length === 6) {
       outageMap.isDark = isDark;
@@ -453,8 +456,70 @@ class MyJPSPanel extends HTMLElement {
         @keyframes spin { to { transform: rotate(360deg); } }
         .spinning svg { animation: spin 0.8s linear infinite; }
         .chip strong { color: var(--primary-text-color); }
-        .chip.warn { background: rgba(255,176,32,0.14); border-color: rgba(255,176,32,0.35); color: #ffb020; }
+        .chip.warn { background: var(--mj-warn-bg, rgba(245,158,11,0.14)); border-color: var(--mj-warn-bd, rgba(217,119,6,0.42)); color: var(--mj-warn-fg, #b45309); }
         .chip.ok { background: var(--mj-ok-bg, rgba(60,210,165,0.14)); border-color: var(--mj-ok-bd, rgba(60,210,165,0.35)); color: var(--mj-ok, #3cd2a5); }
+
+        [data-tip] { position: relative; }
+        [data-tip]::after {
+          content: attr(data-tip);
+          position: absolute;
+          top: calc(100% + 9px);
+          left: 50%;
+          transform: translateX(-50%) translateY(-4px);
+          background: rgba(15, 23, 42, 0.96);
+          color: #f8fafc;
+          border: 1px solid rgba(148, 163, 184, 0.24);
+          border-radius: 10px;
+          padding: 6px 11px;
+          font-size: 0.72rem;
+          font-weight: 600;
+          line-height: 1.3;
+          white-space: nowrap;
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+          pointer-events: none;
+          opacity: 0;
+          z-index: 80;
+          transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        [data-tip]::before {
+          content: "";
+          position: absolute;
+          top: calc(100% + 4px);
+          left: 50%;
+          transform: translateX(-50%) translateY(-4px) rotate(45deg);
+          width: 9px;
+          height: 9px;
+          background: rgba(15, 23, 42, 0.96);
+          border-left: 1px solid rgba(148, 163, 184, 0.24);
+          border-top: 1px solid rgba(148, 163, 184, 0.24);
+          pointer-events: none;
+          opacity: 0;
+          z-index: 81;
+          transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        [data-tip]:hover::after,
+        [data-tip]:hover::before,
+        [data-tip]:focus-visible::after,
+        [data-tip]:focus-visible::before {
+          opacity: 1;
+          transform: translateX(-50%) translateY(0);
+        }
+        [data-tip]:hover::before,
+        [data-tip]:focus-visible::before {
+          transform: translateX(-50%) translateY(0) rotate(45deg);
+        }
+        [data-tip].tip-right::after { left: auto; right: 0; transform: translateY(-4px); }
+        [data-tip].tip-right::before { left: auto; right: 16px; transform: translateY(-4px) rotate(45deg); }
+        [data-tip].tip-right:hover::after,
+        [data-tip].tip-right:focus-visible::after { transform: translateY(0); }
+        [data-tip].tip-right:hover::before,
+        [data-tip].tip-right:focus-visible::before { transform: translateY(0) rotate(45deg); }
+        [data-tip].tip-left::after { left: 0; transform: translateY(-4px); }
+        [data-tip].tip-left::before { left: 14px; transform: translateY(-4px) rotate(45deg); }
+        [data-tip].tip-left:hover::after,
+        [data-tip].tip-left:focus-visible::after { transform: translateY(0); }
+        [data-tip].tip-left:hover::before,
+        [data-tip].tip-left:focus-visible::before { transform: translateY(0) rotate(45deg); }
 
         .theme-wrap { position: relative; }
         .theme-menu {
@@ -665,10 +730,10 @@ class MyJPSPanel extends HTMLElement {
       </style>
       <div class="topbar">
         <div class="brand">
-          <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
+          <button class="menu-btn tip-left" id="btnMenu" aria-label="Open menu" data-tip="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" id="brandLogo" src="/lightbill_static/icon.png?v=3.0.1" alt="LightBill" />
+          <img class="brand-logo" id="brandLogo" src="/lightbill_static/icon.png?v=3.0.2" alt="LightBill" />
           <div>
             <h1>LightBill Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
@@ -676,11 +741,11 @@ class MyJPSPanel extends HTMLElement {
         </div>
         <div class="right-bar">
           <div class="chips" id="chips"></div>
-          <button class="chip" id="btnInfo" title="Plain-English guide to how numbers, bills &amp; savings work">${this._icon("info", 14)}<span>Help</span></button>
-          <button class="chip" id="btnSettings" title="Customize how charts, bills &amp; updates work">${this._icon("settings", 14)}<span>Settings</span></button>
-          <button class="chip" id="btnRefresh" title="Refresh all LightBill sensors now">${this._icon("refresh", 14)}<span>Refresh</span></button>
+          <button class="chip" id="btnInfo" data-tip="How numbers, bills &amp; savings work">${this._icon("info", 14)}<span>Help</span></button>
+          <button class="chip" id="btnSettings" data-tip="Customize charts, bills &amp; updates">${this._icon("settings", 14)}<span>Settings</span></button>
+          <button class="chip" id="btnRefresh" data-tip="Refresh all LightBill sensors now">${this._icon("refresh", 14)}<span>Refresh</span></button>
           <div class="theme-wrap">
-            <button class="chip" id="btnTheme" title="Switch theme">${this._icon("palette", 14)}<span id="activeThemeLabel">Theme</span></button>
+            <button class="chip tip-right" id="btnTheme" data-tip="Switch theme">${this._icon("palette", 14)}<span id="activeThemeLabel">Theme</span></button>
             <div class="theme-menu" id="themeMenu" hidden>
               <div class="theme-menu-head"><span>Themes</span></div>
               ${groupsHtml}
@@ -1359,13 +1424,13 @@ class MyJPSPanel extends HTMLElement {
         ? ` (${Number(affected.state).toLocaleString()} affected)`
         : "";
       parts.push(
-        `<button class="chip ${cnt > 0 ? "warn" : "ok"}" id="btnOutages" title="View outage history">${this._icon(cnt > 0 ? "alertTriangle" : "shieldCheck", 14)}Grid Outages: <strong>${cnt}</strong>${affText}</button>`
+        `<button class="chip ${cnt > 0 ? "warn" : "ok"}" id="btnOutages" data-tip="View outage history">${this._icon(cnt > 0 ? "alertTriangle" : "shieldCheck", 14)}Total Island Grid Outages: <strong>${cnt}</strong>${affText}</button>`
       );
     }
     if (this._isValidNumberState(unread)) {
       const u = Number(unread.state);
       parts.push(
-        `<button class="chip ${u > 0 ? "warn" : ""}" id="btnAlerts" title="View notifications">${this._icon("bell", 14)}Unread Alerts: <strong>${u}</strong></button>`
+        `<button class="chip ${u > 0 ? "warn" : ""}" id="btnAlerts" data-tip="View notifications">${this._icon("bell", 14)}Unread Alerts: <strong>${u}</strong></button>`
       );
     }
     const html = parts.join("");
