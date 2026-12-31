@@ -1376,8 +1376,9 @@ class MyJPSCombinedCard extends HTMLElement {
             .join("");
           const sol = solarVals[i] || 0;
           const tot = gridSum + sol;
-          const pct = (((i * (bw + gap) + bw / 2) / w) * 100).toFixed(2);
-          tt.style.left = `${Math.min(Math.max(Number(pct), 16), 80)}%`;
+          const pct = Math.min(Math.max(Number((((i * (bw + gap) + bw / 2) / w) * 100).toFixed(2)), 16), 80);
+          tt.style.maxWidth = "calc(100% - 12px)";
+          tt.style.left = `${pct}%`;
           tt.innerHTML = `
             <div class="tt-head">${this._esc(b?.tip || "")}</div>
             ${rows}
@@ -1386,6 +1387,17 @@ class MyJPSCombinedCard extends HTMLElement {
             ${s.blendedRate > 0 ? `<div class="tt-row"><span>Grid Cost</span><span class="tt-cost">${this._fmtMoney(gridSum * s.blendedRate, true)}</span></div><div class="tt-row"><span>Solar Saved</span><span class="tt-saved">${this._fmtMoney(sol * s.blendedRate, true)}</span></div>` : ""}
           `;
           tt.hidden = false;
+          // Clamp dynamically so tooltips never clip off the left/right edges on mobile.
+          const pRect = tt.parentElement?.getBoundingClientRect();
+          const tRect = tt.getBoundingClientRect();
+          if (pRect && tRect.width > 0) {
+            let shift = 0;
+            if (tRect.left < pRect.left + 6) shift = pRect.left + 6 - tRect.left;
+            else if (tRect.right > pRect.right - 6) shift = pRect.right - 6 - tRect.right;
+            if (shift !== 0) {
+              tt.style.left = `calc(${pct}% + ${Math.round(shift)}px)`;
+            }
+          }
         });
         col.addEventListener("mouseleave", () => {
           tt.hidden = true;

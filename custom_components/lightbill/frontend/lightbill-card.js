@@ -2197,8 +2197,20 @@ class MyJPSCard extends HTMLElement {
             }
           }
           const xPct = Math.min(82, Math.max(18, Number(g.dataset.x || 50)));
+          tt.style.maxWidth = "calc(100% - 12px)";
           tt.style.left = `${xPct}%`;
           tt.hidden = false;
+          // Clamp dynamically so tooltips never clip off the left/right edges on mobile.
+          const pRect = tt.parentElement?.getBoundingClientRect();
+          const tRect = tt.getBoundingClientRect();
+          if (pRect && tRect.width > 0) {
+            let shift = 0;
+            if (tRect.left < pRect.left + 6) shift = pRect.left + 6 - tRect.left;
+            else if (tRect.right > pRect.right - 6) shift = pRect.right - 6 - tRect.right;
+            if (shift !== 0) {
+              tt.style.left = `calc(${xPct}% + ${Math.round(shift)}px)`;
+            }
+          }
         });
         g.addEventListener("mouseleave", () => {
           tt.hidden = true;
