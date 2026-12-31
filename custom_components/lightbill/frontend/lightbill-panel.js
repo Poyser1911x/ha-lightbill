@@ -1,14 +1,14 @@
 /**
- * Built-in LightBill Sidebar Panel for Home Assistant (v3.0.0)
+ * Built-in LightBill Sidebar Panel for Home Assistant (v3.0.1)
  *
  * Automatically discovers every MyJPS account from `hass.states` and renders
  * a responsive dashboard grid of <lightbill-card> components with the official
  * JPS default theme plus curated color schemes in a hover-friendly `>` menu.
  */
 
-import "./lightbill-card.js?v=3.0.0";
-import "./lightbill-combined-card.js?v=3.0.0";
-import "./lightbill-outage-map.js?v=3.0.0";
+import "./lightbill-card.js?v=3.0.1";
+import "./lightbill-combined-card.js?v=3.0.1";
+import "./lightbill-outage-map.js?v=3.0.1";
 
 const THEME_GROUPS = [
   {
@@ -252,8 +252,8 @@ class MyJPSPanel extends HTMLElement {
     const brandLogo = this.shadowRoot.getElementById("brandLogo");
     if (brandLogo) {
       brandLogo.src = isDark
-        ? "/lightbill_static/dark_icon.png?v=3.0.0"
-        : "/lightbill_static/icon.png?v=3.0.0";
+        ? "/lightbill_static/dark_icon.png?v=3.0.1"
+        : "/lightbill_static/icon.png?v=3.0.1";
     }
     const outageMap = this.shadowRoot.getElementById("outageMap");
     if (outageMap && bgHex.length === 6) {
@@ -428,9 +428,11 @@ class MyJPSPanel extends HTMLElement {
           .menu-btn { display: inline-flex; }
         }
         .brand-logo {
-          width: 38px; height: 38px; border-radius: 10px;
-          object-fit: cover; flex-shrink: 0;
-          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+          width: 52px; height: 52px;
+          object-fit: contain; flex-shrink: 0;
+          border-radius: 0;
+          box-shadow: none;
+          background: transparent;
         }
         .brand h1 { margin: 0; font-size: 1.32rem; font-weight: 700; letter-spacing: -0.02em; color: var(--primary-text-color); }
         .brand .sub { font-size: 0.82rem; color: var(--secondary-text-color); }
@@ -666,7 +668,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" id="brandLogo" src="/lightbill_static/icon.png?v=3.0.0" alt="LightBill" />
+          <img class="brand-logo" id="brandLogo" src="/lightbill_static/icon.png?v=3.0.1" alt="LightBill" />
           <div>
             <h1>LightBill Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
