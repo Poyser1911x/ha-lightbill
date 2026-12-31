@@ -62,6 +62,7 @@ PANEL_URL = f"/myjps_static/myjps-panel.js?v={INTEGRATION_VERSION}"
 PANEL_PATH = Path(__file__).parent / "frontend" / "myjps-panel.js"
 PDF_VIEWER_PATH = Path(__file__).parent / "frontend" / "pdf-viewer.html"
 ICON_PATH = Path(__file__).parent / "brand" / "icon.png"
+DARK_ICON_PATH = Path(__file__).parent / "brand" / "dark_icon.png"
 OUTAGE_UNPLANNED_ICON_PATH = Path(__file__).parent / "brand" / "outage-unplanned.svg"
 OUTAGE_PLANNED_ICON_PATH = Path(__file__).parent / "brand" / "outage-planned.svg"
 SERVICE_GET_USAGE_HISTORY = "get_usage_history"
@@ -161,6 +162,7 @@ async def _async_register_card(hass: HomeAssistant) -> None:
             StaticPathConfig("/myjps_static/myjps-panel.js", str(PANEL_PATH), cache_headers=False),
             StaticPathConfig("/myjps_static/pdf-viewer.html", str(PDF_VIEWER_PATH), cache_headers=False),
             StaticPathConfig("/myjps_static/icon.png", str(ICON_PATH), cache_headers=False),
+            StaticPathConfig("/myjps_static/dark_icon.png", str(DARK_ICON_PATH), cache_headers=False),
             StaticPathConfig("/myjps_static/outage-unplanned.svg", str(OUTAGE_UNPLANNED_ICON_PATH), cache_headers=False),
             StaticPathConfig("/myjps_static/outage-planned.svg", str(OUTAGE_PLANNED_ICON_PATH), cache_headers=False),
         ]

@@ -1,14 +1,14 @@
 /**
- * Built-in MyJPS Sidebar Panel for Home Assistant (v2.9.0)
+ * Built-in MyJPS Sidebar Panel for Home Assistant (v2.9.1)
  *
  * Automatically discovers every MyJPS account from `hass.states` and renders
  * a responsive dashboard grid of <myjps-card> components with the official
  * JPS default theme plus curated color schemes in a hover-friendly `>` menu.
  */
 
-import "./myjps-card.js?v=2.9.0";
-import "./myjps-combined-card.js?v=2.9.0";
-import "./myjps-outage-map.js?v=2.9.0";
+import "./myjps-card.js?v=2.9.1";
+import "./myjps-combined-card.js?v=2.9.1";
+import "./myjps-outage-map.js?v=2.9.1";
 
 const THEME_GROUPS = [
   {
@@ -241,13 +241,23 @@ class MyJPSPanel extends HTMLElement {
     });
     const activeLabel = this.shadowRoot.getElementById("activeThemeLabel");
     if (activeLabel) activeLabel.textContent = t.label;
+    const bgHex = String(t.bg || "").replace("#", "");
+    const isDark =
+      bgHex.length === 6 &&
+      (parseInt(bgHex.slice(0, 2), 16) * 299 +
+        parseInt(bgHex.slice(2, 4), 16) * 587 +
+        parseInt(bgHex.slice(4, 6), 16) * 114) /
+        1000 <
+        128;
+    const brandLogo = this.shadowRoot.getElementById("brandLogo");
+    if (brandLogo) {
+      brandLogo.src = isDark
+        ? "/myjps_static/dark_icon.png?v=2.9.1"
+        : "/myjps_static/icon.png?v=2.9.1";
+    }
     const outageMap = this.shadowRoot.getElementById("outageMap");
-    if (outageMap) {
-      const bgHex = String(t.bg || "").replace("#", "");
-      if (bgHex.length === 6) {
-        const lum = (parseInt(bgHex.slice(0, 2), 16) * 299 + parseInt(bgHex.slice(2, 4), 16) * 587 + parseInt(bgHex.slice(4, 6), 16) * 114) / 1000;
-        outageMap.isDark = lum < 128;
-      }
+    if (outageMap && bgHex.length === 6) {
+      outageMap.isDark = isDark;
     }
   }
 
@@ -656,7 +666,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn" id="btnMenu" aria-label="Open menu" title="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" src="/myjps_static/icon.png?v=2.9.0" alt="MyJPS" />
+          <img class="brand-logo" id="brandLogo" src="/myjps_static/icon.png?v=2.9.1" alt="MyJPS" />
           <div>
             <h1>MyJPS Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
