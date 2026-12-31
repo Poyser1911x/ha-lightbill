@@ -55,7 +55,11 @@ class MyJPSOutageMap extends HTMLElement {
     if (this._isDark !== next) {
       this._isDark = next;
       if (this._tileLayer && window.L) {
+        // Esri Dark Gray Canvas tiles stop around zoom 15–16 in Jamaica;
+        // upscale past maxNativeZoom so we never show "Map data not yet available".
+        this._tileLayer.options.maxNativeZoom = next ? 15 : 17;
         this._tileLayer.setUrl(next ? DARK_TILES : LIGHT_TILES);
+        this._tileLayer.redraw();
       }
     }
   }
@@ -198,10 +202,11 @@ class MyJPSOutageMap extends HTMLElement {
       const L = await loadLeaflet();
       const mapEl = this.shadowRoot?.getElementById("map");
       if (!mapEl || this._map) return;
-      this._map = L.map(mapEl, { zoomControl: true }).setView([18.12, -77.28], 9);
+      this._map = L.map(mapEl, { zoomControl: true, maxZoom: 18 }).setView([18.12, -77.28], 9);
       this._tileLayer = L.tileLayer(this._isDark ? DARK_TILES : LIGHT_TILES, {
         attribution: "Tiles &copy; Esri",
-        maxZoom: 19,
+        maxNativeZoom: this._isDark ? 15 : 17,
+        maxZoom: 18,
       }).addTo(this._map);
       this._layerGroup = L.layerGroup().addTo(this._map);
       this._leafletReady = true;
