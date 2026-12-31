@@ -1,14 +1,14 @@
 /**
- * Built-in LightBill Sidebar Panel for Home Assistant (v3.0.2)
+ * Built-in LightBill Sidebar Panel for Home Assistant (v3.0.3)
  *
  * Automatically discovers every MyJPS account from `hass.states` and renders
  * a responsive dashboard grid of <lightbill-card> components with the official
  * JPS default theme plus curated color schemes in a hover-friendly `>` menu.
  */
 
-import "./lightbill-card.js?v=3.0.2";
-import "./lightbill-combined-card.js?v=3.0.2";
-import "./lightbill-outage-map.js?v=3.0.2";
+import "./lightbill-card.js?v=3.0.3";
+import "./lightbill-combined-card.js?v=3.0.3";
+import "./lightbill-outage-map.js?v=3.0.3";
 
 const THEME_GROUPS = [
   {
@@ -252,8 +252,8 @@ class MyJPSPanel extends HTMLElement {
     const brandLogo = this.shadowRoot.getElementById("brandLogo");
     if (brandLogo) {
       brandLogo.src = isDark
-        ? "/lightbill_static/dark_icon.png?v=3.0.2"
-        : "/lightbill_static/icon.png?v=3.0.2";
+        ? "/lightbill_static/dark_icon.png?v=3.0.3"
+        : "/lightbill_static/icon.png?v=3.0.3";
     }
     this.style.setProperty("--mj-warn-fg", isDark ? "#fbbf24" : "#b45309");
     this.style.setProperty("--mj-warn-bg", isDark ? "rgba(255,176,32,0.14)" : "rgba(245,158,11,0.14)");
@@ -684,7 +684,31 @@ class MyJPSPanel extends HTMLElement {
         .info-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
         .info-tag { font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--divider-color, rgba(148,163,184,0.25)); background: rgba(148,163,184,0.1); color: var(--primary-text-color); }
         .info-tag.ok { background: rgba(16,185,129,0.14); color: #059669; border-color: rgba(16,185,129,0.3); }
-        .info-tag.warn { background: rgba(245,158,11,0.16); color: #d97706; border-color: rgba(245,158,11,0.38); }
+        .info-tag.warn { background: var(--mj-warn-bg, rgba(245,158,11,0.14)); color: var(--mj-warn-fg, #b45309); border-color: var(--mj-warn-bd, rgba(217,119,6,0.42)); }
+        .help-modal { max-width: 760px; }
+        .help-shell { display: grid; grid-template-columns: 196px 1fr; min-height: 360px; max-height: 70vh; }
+        .help-nav { display: flex; flex-direction: column; gap: 4px; padding: 14px 10px; border-right: 1px solid var(--divider-color, rgba(148,163,184,0.16)); background: rgba(148,163,184,0.04); }
+        .help-tab { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--secondary-text-color); font-family: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; text-align: left; transition: all 0.14s ease; }
+        .help-tab:hover { background: rgba(148,163,184,0.1); color: var(--primary-text-color); }
+        .help-tab.active { background: var(--card-background-color, #1e293b); color: var(--primary-text-color); border-color: var(--divider-color, rgba(148,163,184,0.22)); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .help-content { padding: 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+        .help-h { margin: 0; font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .help-p { margin: 0; font-size: 0.82rem; color: var(--secondary-text-color); line-height: 1.55; }
+        .help-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .help-card { padding: 14px; border-radius: 12px; border: 1px solid var(--divider-color, rgba(148,163,184,0.18)); background: rgba(148,163,184,0.05); display: flex; flex-direction: column; gap: 6px; }
+        .help-card.active { border-color: rgba(16,185,129,0.45); background: rgba(16,185,129,0.06); }
+        .help-card-title { font-size: 0.84rem; font-weight: 700; color: var(--primary-text-color); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .help-badge-list { display: flex; flex-direction: column; gap: 8px; }
+        .help-badge-row { display: grid; grid-template-columns: 148px 1fr; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--divider-color, rgba(148,163,184,0.14)); background: rgba(148,163,184,0.04); font-size: 0.8rem; color: var(--secondary-text-color); line-height: 1.42; }
+        .help-badge-row > .info-tag { justify-self: start; white-space: nowrap; }
+        .help-note { padding: 12px 14px; border-radius: 11px; border: 1px solid var(--divider-color, rgba(148,163,184,0.16)); background: rgba(148,163,184,0.06); font-size: 0.79rem; color: var(--secondary-text-color); line-height: 1.5; }
+        @media (max-width: 640px) {
+          .help-shell { grid-template-columns: 1fr; min-height: 0; }
+          .help-nav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--divider-color, rgba(148,163,184,0.16)); padding: 10px; }
+          .help-tab { white-space: nowrap; flex-shrink: 0; }
+          .help-grid-2 { grid-template-columns: 1fr; }
+          .help-badge-row { grid-template-columns: 1fr; gap: 5px; }
+        }
         .settings-modal { max-width: 580px; }
         .set-card { padding: 13px 15px; border-radius: 13px; background: rgba(148,163,184,0.07); border: 1px solid var(--divider-color, rgba(148,163,184,0.16)); display: flex; flex-direction: column; gap: 10px; }
         .set-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
@@ -733,7 +757,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn tip-left" id="btnMenu" aria-label="Open menu" data-tip="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" id="brandLogo" src="/lightbill_static/icon.png?v=3.0.2" alt="LightBill" />
+          <img class="brand-logo" id="brandLogo" src="/lightbill_static/icon.png?v=3.0.3" alt="LightBill" />
           <div>
             <h1>LightBill Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>
@@ -771,12 +795,12 @@ class MyJPSPanel extends HTMLElement {
         </div>
       </div>
       <div class="alerts-backdrop" id="infoBackdrop" hidden>
-        <div class="alerts-modal" role="dialog" aria-label="Help & How It Works">
+        <div class="alerts-modal help-modal" role="dialog" aria-label="Help & How It Works">
           <div class="alerts-head">
             <h2>${this._icon("info", 16)}Help &amp; How It Works</h2>
             <button class="alerts-close" id="infoClose">${this._icon("x", 13)}Close</button>
           </div>
-          <div class="alerts-list" id="infoBody"></div>
+          <div class="help-shell" id="infoBody"></div>
         </div>
       </div>
       <div class="alerts-backdrop" id="settingsBackdrop" hidden>
@@ -1255,7 +1279,7 @@ class MyJPSPanel extends HTMLElement {
     }
   }
 
-  _toggleInfo(open) {
+  _toggleInfo(open, activeTab = this._helpTab || "modes") {
     const backdrop = this.shadowRoot.getElementById("infoBackdrop");
     const body = this.shadowRoot.getElementById("infoBody");
     if (!backdrop || !body) return;
@@ -1263,45 +1287,83 @@ class MyJPSPanel extends HTMLElement {
       backdrop.hidden = true;
       return;
     }
+    this._helpTab = activeTab;
     const mode = this._solarConfig?.monthly_calc_mode || "calendar_match";
     const isCalendar = mode !== "billed_months";
     const hasSolar = Boolean(this._solarConfig?.solar_energy_entity);
-    body.innerHTML = `
-      <div class="info-section">
-        <h3>How Your Monthly Chart Works <span class="info-mode-pill">${isCalendar ? "Calendar Match" : "Billed Months"}</span></h3>
-        <p>You can switch modes anytime in <strong>Settings</strong> — whichever fits you best:</p>
-        <ul>
-          <li><strong>Calendar Match (${hasSolar ? "Recommended for Solar" : "Recommended"}):</strong> Counts real daily JPS meter readings from the <strong>1st to the end of each month</strong>${hasSolar ? ", so JPS lines up with your Solar dates" : ""}. If a month is missing daily readings, it automatically uses that month's JPS bill instead.</li>
-          <li><strong>Billed Months:</strong> Shows the exact total printed on each JPS bill, placed in the month where most of those days actually happened (for example, a bill covering <em>Nov 3 – Dec 4</em> appears under <strong>Nov</strong>).</li>
-        </ul>
-      </div>
-      <div class="info-section">
-        <h3>What the Labels Mean</h3>
-        <p>We automatically check your JPS bill PDFs once so you always know if a number is real or estimated:</p>
-        <div class="info-legend">
-          <span class="info-tag ok">Actual</span>
-          <span class="info-tag warn">Estimated</span>
-          <span class="info-tag">Daily</span>
-          <span class="info-tag">Live cycle</span>
-          <span class="info-tag warn">⚠ Differs from meter</span>
+
+    const tabs = [
+      { id: "modes", label: "Chart Modes", icon: "zap" },
+      { id: "badges", label: "Badges & Status", icon: "shieldCheck" },
+      { id: "cost", label: hasSolar ? "Cost & Savings" : "Cost Estimates", icon: "alertTriangle" },
+      { id: "privacy", label: "Privacy & Data", icon: "settings" },
+    ];
+
+    let panelHtml = "";
+    if (activeTab === "modes") {
+      panelHtml = `
+        <h3 class="help-h">Monthly Chart Modes <span class="info-mode-pill">Active: ${isCalendar ? "Calendar Match" : "Billed Months"}</span></h3>
+        <p class="help-p">Choose how monthly bars are grouped. You can switch anytime inside <strong>Settings</strong> with zero reload.</p>
+        <div class="help-grid-2">
+          <div class="help-card ${isCalendar ? "active" : ""}">
+            <div class="help-card-title"><span>Calendar Match</span>${isCalendar ? '<span class="info-tag ok">Active</span>' : ""}</div>
+            <p class="help-p">Counts real daily JPS meter readings from the <strong>1st to the last day</strong> of each month${hasSolar ? ", lining up exactly with your Solar dates" : ""}.</p>
+            <p class="help-p">If a month is missing daily reads (&lt; 80%), it automatically falls back to that month's JPS bill.</p>
+          </div>
+          <div class="help-card ${!isCalendar ? "active" : ""}">
+            <div class="help-card-title"><span>Billed Months</span>${!isCalendar ? '<span class="info-tag ok">Active</span>' : ""}</div>
+            <p class="help-p">Shows the exact total printed on each JPS bill, placed in the month containing most of that bill's days.</p>
+            <p class="help-p">Example: a bill covering <em>Nov 3 – Dec 4</em> appears under <strong>Nov</strong> so it doesn't distort Dec.</p>
+          </div>
         </div>
-        <ul style="margin-top:6px;">
-          <li><strong>Actual:</strong> Real meter reading taken by JPS.</li>
-          <li><strong>Estimated:</strong> JPS couldn't read the meter on time and guessed your usage for that bill.</li>
-          <li><strong>Daily (e.g. 31/31d):</strong> Sum of daily smart-meter readings for that calendar month.</li>
-          <li><strong>Live cycle:</strong> What you've used so far this month before your next JPS bill arrives.</li>
-          <li><strong>Power OK vs. Unreachable:</strong> <em>Power OK</em> means no outage. <em>Unreachable</em> just means the last remote check timed out — your power is still on and your meter keeps measuring.</li>
-        </ul>
-      </div>
-      <div class="info-section">
-        <h3>${hasSolar ? "Cost &amp; Solar Savings" : "How Cost Estimates Work"}</h3>
-        <p>Dollar amounts are estimated using your latest bill's average cost per kWh. Because JPS charges a lower rate for the first 100 kWh (plus a fixed Customer Charge and monthly Fuel/IPP fees), your early-month total may look slightly different from the flat estimate until you pass 100 kWh.</p>
-      </div>
-      <div class="info-section">
-        <h3>${hasSolar ? "Your Privacy &amp; Solar History" : "Your Privacy"}</h3>
-        <p>Only non-personal bill details (Actual/Estimated status, billing dates, and kWh rates) are saved locally in Home Assistant — never your name, address, or invoice number.${hasSolar ? " Past Deye Cloud history is imported once and your login details are discarded immediately." : " Have solar? You can optionally connect an inverter sensor anytime in HA integration settings."}</p>
-      </div>
+        <div class="help-note"><strong>Tip:</strong> Want to compare a single bill day-by-day? Pick <strong>Cycle</strong> from any account card's chart dropdown to view your exact billing window with a <em>Days | Weeks</em> toggle.</div>
+      `;
+    } else if (activeTab === "badges") {
+      panelHtml = `
+        <h3 class="help-h">Badges &amp; Status Legend</h3>
+        <p class="help-p">Every new JPS bill PDF is checked once automatically so you always know where a number came from.</p>
+        <div class="help-badge-list">
+          <div class="help-badge-row"><span class="info-tag ok">Actual</span><span>Real meter reading taken by JPS for that invoice.</span></div>
+          <div class="help-badge-row"><span class="info-tag warn">Estimated</span><span>JPS couldn't read the meter on time and estimated your usage for that bill.</span></div>
+          <div class="help-badge-row"><span class="info-tag">Daily 31/31d</span><span>Sum of daily smart-meter readings recorded for that calendar month.</span></div>
+          <div class="help-badge-row"><span class="info-tag">Live cycle</span><span>What you've used so far this month before JPS issues the next invoice.</span></div>
+          <div class="help-badge-row"><span class="info-tag warn">⚠ Bill differs</span><span>Flags when a bill total is more than 15% off from actual daily meter readings.</span></div>
+          <div class="help-badge-row"><span class="info-tag ok">Power OK</span><span>No active outage is reported on your account.</span></div>
+          <div class="help-badge-row"><span class="info-tag warn">Unreachable</span><span>The last remote check timed out — your power is still on and your meter keeps measuring.</span></div>
+        </div>
+      `;
+    } else if (activeTab === "cost") {
+      panelHtml = `
+        <h3 class="help-h">${hasSolar ? "How Cost &amp; Solar Savings Work" : "How Cost Estimates Work"}</h3>
+        <p class="help-p">Dollar figures are estimated using a kWh-weighted average rate calculated from your latest JPS bill (total billed charges ÷ billed kWh).</p>
+        <div class="help-note"><strong>Why early-cycle bills can look slightly lower:</strong> On RT10 residential accounts, the first 100 kWh has a lower base rate, plus a fixed monthly Customer Charge. Once you pass 100 kWh, the blended rate matches the true marginal cost closely.</div>
+        ${hasSolar ? '<div class="help-note"><strong>Solar Savings:</strong> Savings are calculated using the actual load served by solar/battery (not raw excess PV generation), valued at your blended JPS rate.</div>' : ""}
+      `;
+    } else {
+      panelHtml = `
+        <h3 class="help-h">Privacy &amp; Local Storage</h3>
+        <p class="help-p">Everything stays inside your own Home Assistant instance. LightBill only caches non-personal billing metadata needed to make your charts accurate.</p>
+        <div class="help-badge-list">
+          <div class="help-badge-row"><span class="info-tag ok">Stored</span><span>Actual/Estimated flag, billing period dates, day counts, rate class, and per-kWh tariff rates.</span></div>
+          <div class="help-badge-row"><span class="info-tag">Never Stored</span><span>Customer name, service address, TRN, invoice number, or plaintext Deye passwords.</span></div>
+        </div>
+        <div class="help-note">${hasSolar ? "Optional nightly Deye Cloud sync runs at <strong>12:15 AM</strong> (~2 API calls/night) using only your password's SHA-256 hash. You can disable it anytime in Settings." : "Have a solar inverter in Home Assistant? You can optionally connect it anytime under <strong>Settings → Set Up Solar</strong>."}</div>
+      `;
+    }
+
+    body.innerHTML = `
+      <nav class="help-nav" role="tablist" aria-label="Help sections">
+        ${tabs
+          .map(
+            (t) => `<button type="button" class="help-tab ${t.id === activeTab ? "active" : ""}" role="tab" aria-selected="${t.id === activeTab}" data-help-tab="${t.id}">${this._icon(t.icon, 15)}<span>${t.label}</span></button>`
+          )
+          .join("")}
+      </nav>
+      <div class="help-content">${panelHtml}</div>
     `;
+    body.querySelectorAll("[data-help-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => this._toggleInfo(true, btn.dataset.helpTab));
+    });
     backdrop.hidden = false;
   }
 
