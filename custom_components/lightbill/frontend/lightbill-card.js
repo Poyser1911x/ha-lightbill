@@ -898,11 +898,30 @@ class MyJPSCard extends HTMLElement {
         byMonth[ym] = (byMonth[ym] || 0) + Number(i.usageValue ?? i.usage ?? 0);
       }
     });
-    if (!(byMonth[currentYm] > 0) && currentYm.startsWith(yr)) {
-      const curKwh = Number(this._entity("current_period_usage")?.state);
+    const curEnt = this._entity("current_period_usage");
+    const curStart = String(curEnt?.attributes?.period_start_date || "").slice(0, 10);
+    const curEnd = String(curEnt?.attributes?.period_end_date || "").slice(0, 10);
+    let liveCycleYm = currentYm;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(curStart) && /^\d{4}-\d{2}-\d{2}$/.test(curEnd) && curEnd >= curStart) {
+      const counts = {};
+      const cDt = new Date(`${curStart}T12:00:00`);
+      const eDt = new Date(`${curEnd}T12:00:00`);
+      cDt.setDate(cDt.getDate() + 1);
+      for (let g = 0; cDt <= eDt && g < 95; g += 1) {
+        const k = cDt.toISOString().slice(0, 7);
+        counts[k] = (counts[k] || 0) + 1;
+        cDt.setDate(cDt.getDate() + 1);
+      }
+      const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      if (best) liveCycleYm = best[0];
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(curStart)) {
+      liveCycleYm = curStart.slice(0, 7);
+    }
+    if (!(byMonth[liveCycleYm] > 0) && liveCycleYm.startsWith(yr)) {
+      const curKwh = Number(curEnt?.state);
       if (Number.isFinite(curKwh) && curKwh > 0) {
-        byMonth[currentYm] = curKwh;
-        notesByMonth[currentYm] = "Live cycle so far";
+        byMonth[liveCycleYm] = curKwh;
+        notesByMonth[liveCycleYm] = "Live cycle so far";
       }
     }
     return Array.from({ length: 12 }, (_, mIdx) => {

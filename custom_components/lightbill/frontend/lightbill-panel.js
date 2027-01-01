@@ -1,14 +1,14 @@
 /**
- * Built-in LightBill Sidebar Panel for Home Assistant (v3.0.9)
+ * Built-in LightBill Sidebar Panel for Home Assistant (v3.1.0)
  *
  * Automatically discovers every MyJPS account from `hass.states` and renders
  * a responsive dashboard grid of <lightbill-card> components with the official
  * JPS default theme plus curated color schemes in a hover-friendly `>` menu.
  */
 
-import "./lightbill-card.js?v=3.0.9";
-import "./lightbill-combined-card.js?v=3.0.9";
-import "./lightbill-outage-map.js?v=3.0.9";
+import "./lightbill-card.js?v=3.1.0";
+import "./lightbill-combined-card.js?v=3.1.0";
+import "./lightbill-outage-map.js?v=3.1.0";
 
 const THEME_GROUPS = [
   {
@@ -252,8 +252,8 @@ class MyJPSPanel extends HTMLElement {
     const brandLogo = this.shadowRoot.getElementById("brandLogo");
     if (brandLogo) {
       brandLogo.src = isDark
-        ? "/lightbill_static/dark_icon.png?v=3.0.9"
-        : "/lightbill_static/icon.png?v=3.0.9";
+        ? "/lightbill_static/dark_icon.png?v=3.1.0"
+        : "/lightbill_static/icon.png?v=3.1.0";
     }
     this.style.setProperty("--mj-warn-fg", isDark ? "#fbbf24" : "#b45309");
     this.style.setProperty("--mj-warn-bg", isDark ? "rgba(255,176,32,0.14)" : "rgba(245,158,11,0.14)");
@@ -761,7 +761,7 @@ class MyJPSPanel extends HTMLElement {
           <button class="menu-btn tip-left" id="btnMenu" aria-label="Open menu" data-tip="Toggle sidebar">
             ${this._icon("menu", 20)}
           </button>
-          <img class="brand-logo" id="brandLogo" src="/lightbill_static/icon.png?v=3.0.9" alt="LightBill" />
+          <img class="brand-logo" id="brandLogo" src="/lightbill_static/icon.png?v=3.1.0" alt="LightBill" />
           <div>
             <h1>LightBill Energy Dashboard</h1>
             <div class="sub">Auto-discovered accounts, live usage, billing &amp; meter checks</div>

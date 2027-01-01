@@ -509,6 +509,37 @@ class MyJPSCombinedCard extends HTMLElement {
     return map;
   }
 
+  _liveCycleMonth(startRaw, endRaw) {
+    // Attribute live current_period_usage to the month containing most of its
+    // billing period days (e.g. Dec 4 – Jan 4 belongs to Dec 2026, NOT Jan 2027).
+    const s = String(startRaw || "").slice(0, 10);
+    const e = String(endRaw || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s) && /^\d{4}-\d{2}-\d{2}$/.test(e) && e >= s) {
+      const counts = {};
+      const cur = new Date(`${s}T12:00:00`);
+      const end = new Date(`${e}T12:00:00`);
+      cur.setDate(cur.getDate() + 1);
+      let guard = 0;
+      while (cur <= end && guard < 95) {
+        const ym = cur.toISOString().slice(0, 7);
+        counts[ym] = (counts[ym] || 0) + 1;
+        cur.setDate(cur.getDate() + 1);
+        guard += 1;
+      }
+      let bestYm = "";
+      let bestCnt = -1;
+      for (const [ym, cnt] of Object.entries(counts)) {
+        if (cnt > bestCnt) {
+          bestCnt = cnt;
+          bestYm = ym;
+        }
+      }
+      if (bestYm) return bestYm;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s.slice(0, 7);
+    return this._todayIso().slice(0, 7);
+  }
+
   _billMonthKey(raw) {
     const s = String(raw || "").trim();
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -671,7 +702,12 @@ class MyJPSCombinedCard extends HTMLElement {
       }
 
       const p = String(acct.prefix || "").replace(/^sensor\./, "");
-      const curKwh = Number(states[`sensor.${p}_current_period_usage`]?.state);
+      const curEnt = states[`sensor.${p}_current_period_usage`];
+      const curKwh = Number(curEnt?.state);
+      const liveCycleYm = this._liveCycleMonth(
+        curEnt?.attributes?.period_start_date,
+        curEnt?.attributes?.period_end_date
+      );
       const values = [];
       const metaArr = [];
 
@@ -692,6 +728,10 @@ class MyJPSCombinedCard extends HTMLElement {
           if (isEst) tag += " · PDF Est.";
           if (mismatch) tag += ` · Bill: ${bVal.toFixed(1)}`;
           metaArr.push({ source: "daily", tag, estimated: isEst, mismatch });
+        } else if (monthlyMode === "calendar_match" && ym === currentYm && dVal > 0) {
+          // Current calendar month in progress: show actual daily reads so far, never last month's cycle.
+          values.push(dVal);
+          metaArr.push({ source: "daily", tag: `Daily ${dCnt}/${expectedDays}d`, estimated: false, mismatch: false });
         } else if (bVal > 0) {
           values.push(bVal);
           const rt = parsed?.reading_type || "";
@@ -704,7 +744,7 @@ class MyJPSCombinedCard extends HTMLElement {
             ? `Billed (${rng})`
             : "Billed";
           metaArr.push({ source: "bill", tag, estimated: isEst, mismatch: false });
-        } else if (ym === currentYm && Number.isFinite(curKwh) && curKwh > 0) {
+        } else if (ym === liveCycleYm && Number.isFinite(curKwh) && curKwh > 0) {
           values.push(curKwh);
           metaArr.push({ source: "live", tag: "Live cycle", estimated: false, mismatch: false });
         } else {
